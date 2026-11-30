@@ -164,6 +164,37 @@ def test_sq_attention_matches_brute_force():
     assert c.tolist() == [4, 4, 4, 4, 4, 4, 4, 3, 2, 1]
 
 
+@pytest.mark.parametrize("bits", [2, 3, 4])
+def test_reciprocal_path_is_multiply_by_rounded_reciprocal(bits):
+    """recip=True (the CUDA default) computes the scale as (max - min) * RN(1 / levels), which is what CUDA does
+    for kvm.quant's `(max - min) / levels` with a Python int."""
+    k, _ = _kv(64, seed=7)
+    kb = k.reshape(KVH, 4, 16, D).float()
+    mn, mx = kb.amin(-2, keepdim=True), kb.amax(-2, keepdim=True)
+    lv = (1 << bits) - 1
+    scale = ((mx - mn) * (torch.tensor(1.0) / lv)).clamp(min=1e-5).half().float()
+    zero = mn.half().float()
+    ref = ((kb - zero) / scale).round().clamp(0, lv) * scale + zero
+    assert torch.equal(mb.fake_quant_bits(kb, torch.full((KVH, 4, 1, D), bits), -2, recip=True), ref)
+
+
+def test_matches_gate_on_cpu():
+    k, v = _kv(16 * 50 + 3, seed=8)
+    lo, hi = mb.middle(k.shape[1])
+    assert mb.matches_gate(k, v, lo, hi) == {2: True, 3: True, 4: True}
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA (run on the GPU node; run_mixbits also checks "
+                                                         "every pause's real KV)")
+def test_matches_kvm_quant_on_cuda():
+    """On CUDA, uniform maps through mixbits equal run_gate's rows (kvm.quant for 2/4 bits, fakequant for 3)."""
+    for seed in range(3):
+        k, v = _kv(16 * 300 + 9, seed=seed)
+        k, v = k.cuda(), v.cuda()
+        lo, hi = mb.middle(k.shape[1])
+        assert mb.matches_gate(k, v, lo, hi) == {2: True, 3: True, 4: True}
+
+
 def test_middle_matches_run_gate():
     for P in (100, 8014, 33844):
         lo, hi = mb.middle(P)
