@@ -164,6 +164,23 @@ s2_pool_Mhalf@64 vs int2, CI upper < +0.01 and ≤ 2x moved (A2+B2). Union rows 
 checks k <= M for every pool row on every pause before starting (no clamping), and C is rerun from scratch with
 RULES_JOBS = the four finished jobs, so it writes `rules_run5_20261122-122404.md`.
 
+### Kush's Experiments/ and the MixKVQ study (branch `mixkvq`, code ready, not run yet)
+
+- Kush's work (origin/main `0f55253`, merged into branch `integrate-kush`): `Experiments/1-5`, Colab notebooks on
+  Llama-3.2-1B, 10 recordings x 20 turns, KL vs exact. Per-channel key bits from past queries (close to MixKVQ,
+  arXiv 2512.19206, `docs/2512.19206v1.pdf`) cut plain 2-bit KL by 73%; per-token value bits from past attention +
+  a 4x32 guesser with a 1-bit floor cut another 19%; no memory saving (smart 2-bit ~2x worse than plain 3-bit).
+  His 1-bit floor applies only to the `*S` rows (not to his oracle); key channels may get 0 bits; pins 4 + 64.
+- Recorded tool pauses (data/swe/raw timestamps: tool `extra.timestamp` - preceding assistant `extra.timestamp`,
+  719 one-command pairs): median 0.153 s, p90 1.255 s, p99 51.2 s; the gate's 31 pauses median 0.171 s, p90 1.70 s.
+  A guesser needing seconds fits few pauses; past statistics cost nothing during the pause.
+- MixKVQ study (`run_mixbits.py`, `mixbits.py`, `summarize_mixbits.py`, `greatlakes_mixkvq.sbatch`; rules fixed in
+  `kv_manager/results/gate_mixkvq/RULES.md` before running): Llama-3.1-8B, 31 pauses, rows uniform int2/3/4,
+  MixKVQ keys at 2.3 / 2.7 bits (global percentile tiers bf16/int4/int2, not the paper's thresholds), error-only,
+  Kush's DP keys, MixKVQ 2.3 + value bits from past attention / oracle; dNLL, KL, paired CIs, noise_ctrl (eager
+  bf16); per-step A40 timings vs each pause's recorded duration (upper bounds). Two jobs: real targets (decide
+  R1-R4) and run 4's self T=0.7 targets (information). Estimated peak 28.7 GiB.
+
 ## GPU situation
 
 - Great Lakes (UMich, Slurm, partition spgpu): A40 48 GB (~47.5 GB usable). Ran the gate, the uniform-only gate and
@@ -264,7 +281,7 @@ main); push `fetch-study` to both.
 
 ## Commands
 
-- Tests: `cd kv_manager && python -m pytest tests -q` (CPU, ~15 s; 93 tests, the connector import test
+- Tests: `cd kv_manager && python -m pytest tests -q` (CPU, ~15 s; 116 tests, the connector import test
   needs vLLM installed)
 - Environment: `bash kv_manager/envt/setup_env.sh` (Python 3.12, vLLM 0.27.1, pinned in
   `kv_manager/envt/requirements.lock.txt`). GPU runs of the gate/fetch study only need torch +
