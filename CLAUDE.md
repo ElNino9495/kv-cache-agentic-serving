@@ -200,6 +200,13 @@ RULES_JOBS = the four finished jobs, so it writes `rules_run5_20261122-122404.md
     tensor, so fp16 scales occasionally round 1 ulp apart. Within-run comparisons unaffected; per-pause int3 dNLL is
     that sensitive to a 1-ulp change, so "wins beyond noise_ctrl" overcount. Fixed afterwards (mixbits matches
     kvm.quant on CUDA, checked on every pause of later runs).
+- Split job (code ready, not run; `run_mixbits --rows split`, `ROWS=split` in the sbatch, rule R5 fixed in
+  `kv_manager/results/gate_mixkvq/RULES_R5.md`): uniform rows + mixkvq_k2.3 rerun, and the best-case value bits split
+  by source: (a) `mixkvq_k2.3_vtool` (bits from the tool-output queries only; the cache stays exact during the pause,
+  the tool output is prefilled on it, then the history is compressed; reply on compressed history + exact tool KV;
+  after_tool_ms = attention + allocation + quantization), (b) `mixkvq_k2.3_vtarget` (target queries), the combined
+  `voracle`, and diagnostic `mixkvq_k2.3_v2_exactpf` ((a)'s mode with int2 values). R5: CI upper of vtool - int3 <
+  +0.01 with fewer bytes on every pause. Estimated peak 27.7 GiB (+~4 GiB measured last time).
 
 ## GPU situation
 
@@ -301,7 +308,7 @@ main); push `fetch-study` to both.
 
 ## Commands
 
-- Tests: `cd kv_manager && python -m pytest tests -q` (CPU, ~15 s; 116 tests, the connector import test
+- Tests: `cd kv_manager && python -m pytest tests -q` (CPU, ~15 s; 121 tests, the connector import test
   needs vLLM installed)
 - Environment: `bash kv_manager/envt/setup_env.sh` (Python 3.12, vLLM 0.27.1, pinned in
   `kv_manager/envt/requirements.lock.txt`). GPU runs of the gate/fetch study only need torch +
