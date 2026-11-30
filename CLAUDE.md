@@ -164,7 +164,7 @@ s2_pool_Mhalf@64 vs int2, CI upper < +0.01 and ≤ 2x moved (A2+B2). Union rows 
 checks k <= M for every pool row on every pause before starting (no clamping), and C is rerun from scratch with
 RULES_JOBS = the four finished jobs, so it writes `rules_run5_20261122-122404.md`.
 
-### Kush's Experiments/ and the MixKVQ study (branch `mixkvq`; first run done, split job next)
+### Kush's Experiments/ and the MixKVQ study (branch `mixkvq`; done: R1 pass, R2-R3 fail, R4 pass, R5 fail)
 
 - Kush's work (origin/main `0f55253`, merged into branch `integrate-kush`): `Experiments/1-5`, Colab notebooks on
   Llama-3.2-1B, 10 recordings x 20 turns, KL vs exact. Per-channel key bits from past queries (close to MixKVQ,
@@ -200,13 +200,29 @@ RULES_JOBS = the four finished jobs, so it writes `rules_run5_20261122-122404.md
     tensor, so fp16 scales occasionally round 1 ulp apart. Within-run comparisons unaffected; per-pause int3 dNLL is
     that sensitive to a 1-ulp change, so "wins beyond noise_ctrl" overcount. Fixed afterwards (mixbits matches
     kvm.quant on CUDA, checked on every pause of later runs).
-- Split job (code ready, not run; `run_mixbits --rows split`, `ROWS=split` in the sbatch, rule R5 fixed in
-  `kv_manager/results/gate_mixkvq/RULES_R5.md`): uniform rows + mixkvq_k2.3 rerun, and the best-case value bits split
-  by source: (a) `mixkvq_k2.3_vtool` (bits from the tool-output queries only; the cache stays exact during the pause,
-  the tool output is prefilled on it, then the history is compressed; reply on compressed history + exact tool KV;
-  after_tool_ms = attention + allocation + quantization), (b) `mixkvq_k2.3_vtarget` (target queries), the combined
-  `voracle`, and diagnostic `mixkvq_k2.3_v2_exactpf` ((a)'s mode with int2 values). R5: CI upper of vtool - int3 <
-  +0.01 with fewer bytes on every pause. Estimated peak 27.7 GiB (+~4 GiB measured last time).
+- Split job (`run_mixbits --rows split`, `ROWS=split`; rule R5 fixed in `kv_manager/results/gate_mixkvq/RULES_R5.md`
+  before running): uniform rows + mixkvq_k2.3 rerun; best-case value bits split by source: (a) `mixkvq_k2.3_vtool`
+  (bits from the tool-output queries only; the cache stays exact during the pause, the tool output is prefilled on
+  it, then the history is compressed; reply on compressed history + exact tool KV), (b) `mixkvq_k2.3_vtarget` (target
+  queries), the combined `voracle`, diagnostic `mixkvq_k2.3_v2_exactpf` ((a)'s mode with int2 values; enters no rule).
+  R5: CI upper of vtool - int3 < +0.01 AND fewer bytes than int3 on every pause.
+- Split job results (`kv_manager/results/gate_mixkvq/llama-3.1-8b-instruct-{real,self-T0.7}-split/`,
+  `rules_mixkvq_20261130-142515-split.md`; Great Lakes A40, run ids `20261130-142515-split-{real,self}`, 31/31 pauses
+  each, peak 32.9 GiB vs 27.7 estimated, 9 min of pause processing per job). Real targets:
+  - Rounding fix confirmed: kvm.quant check 31/31 pauses; uniform int2/3/4 equal the uniform-only gate bit for bit on
+    every pause (int3 -0.0001, int4 +0.0009, int2 +0.0332).
+  - R5 FAIL: vtool - int3 = +0.0149 [+0.0063, +0.0241] (bytes 0.2095 vs 0.2625, fewer on every pause). Self T0.7
+    (information): +0.0098 [+0.0010, +0.0190], also FAIL.
+  - Rows: mixkvq_k2.3 +0.0184, v2_exactpf +0.0138, vtool +0.0147, vtarget +0.0050, voracle +0.0027 (ties int3,
+    +0.0028 [-0.0027, +0.0078]). Paired: exact prefill -0.0045 [-0.0101, -0.0001] vs mixkvq_k2.3; tool-output value
+    bits on top +0.0009 [-0.0081, +0.0107] (nothing; on self targets -0.0100 [-0.0176, -0.0025]); vtarget - vtool
+    -0.0098 [-0.0199, -0.0002]; voracle - vtarget -0.0023 [-0.0056, +0.0011]. The useful value-bit signal is the
+    reply's own attention, which is not known when the cache is compressed.
+  - Latency of (a), all after the tool returns (upper bounds): attention 227 / 1057 / 10322 ms, allocation (Kush's
+    value error tables + bit search) 1038 / 1891 / 1998, quantization 235 / 452 / 481; extra before the first reply
+    token 1435 / 3359 / 12800 ms (median / p90 / max); shorter than the recorded pause on 4/31.
+  - Conclusion: no MixKVQ-style row buildable without the reply beats uniform int3 at ~20% fewer bytes; only rows
+    using the reply's attention tie it.
 
 ## GPU situation
 
@@ -262,6 +278,7 @@ RULES_JOBS = the four finished jobs, so it writes `rules_run5_20261122-122404.md
 | `gate_fetch/llama-3.1-8b-instruct-base{2,1}-pf128/`, `fetch_logs_run3/` | fetch run 3 (A40, prefill fetch 128) and its Slurm logs |
 | `gate_fetch/llama-3.1-8b-instruct-base1-{pf512,pf128-self-T0,pf128-self-T0.7}/`, `fetch_logs_run4/` | fetch run 4 (A40, base 1: prefill fetch 512; self targets T=0 / 0.7) and its Slurm logs |
 | `gate_fetch/<model>-base{1,k2v1}-pf128[-self-T0.7]-{a1,a2,c}/`, `rules_run5_<id>.md`, `fetch_logs_<run id>/` | fetch run 5 (not run yet): row sets a1/a2/c, overall R1-R4 verdicts, logs (unpacked from `results/cluster/*.tgz`) |
+| `gate_mixkvq/<model>-{real,self-T0.7}[-split]/`, `RULES.md`, `RULES_R5.md`, `rules_mixkvq_<id>.md`, `logs_<id>/` | MixKVQ study: first job (R1-R4) and split job (R5), real and self-T0.7 targets; smoke pauses in `gate_mixkvq_smoke/` |
 | `results/cluster/` (git-ignored) | where cluster jobs write (`RESULTS_ROOT`); unpack a `.tgz` with `tar xzf <tgz> -C results/` |
 | `gate_fetch/llama-3.1-8b-instruct-base{2,1}/`, `fetch_logs/` | fetch run 2 (2x A100 80 GB, no prefill fetch) and its logs + environment report |
 | `gate_fetch_smoke/<name>/`, `gate_smoke/` | one-pause smoke checks |
@@ -282,6 +299,7 @@ The fetch results were first committed under the repo-root `results/gate_fetch/`
 | Per-step fetch study run 3 (prefill fetch 128, anchored spec + spec_chain, guess log) | Done (A40): base 2 ties int3; base 1 beats int2 on the mean, not significantly |
 | Per-step fetch study run 5 (multi-guess spec, fetch pools, s2_k2score, k2v1 base; rules R1-R4) | Built and CPU-tested; five Great Lakes A40 jobs |
 | Per-step fetch study run 4 (base 1: prefill fetch 512; self-written targets T=0 / 0.7; KL) | Done (A40): s2@match beats int2 at equal memory, CI below 0, in all three jobs; ~42x the bytes moved |
+| MixKVQ study (branch `mixkvq`; first job R1-R4, split job R5) | Done (A40): R1 pass, R2 fail, R3 fail, R4 pass, R5 fail; nothing buildable beats uniform int3 |
 | M1: connector with uniform reload | Built, unit tests pass on CPU, never run on a GPU |
 | M2: draft scoring inside the connector | Skipped (gate NO-GO) |
 | M3: full replay benchmark + quality via forced decoding | Planned |
