@@ -1,0 +1,2 @@
+instance_id,turn,pause_s,target_source,model,peak_gib,seconds,kvm_match,past_attn_ms,tool_attn_ms,kerr_ms,s_ms,verr_ms,ref_nll,hist_len,fresh_len,target_len,n_mid,W
+sphinx-doc__sphinx-8548,23,0.1412355899810791,real,unsloth/Llama-3.1-8B-Instruct,19.132235050201416,10.220500707626343,True,nan,60.614828020334244,nan,8.081195876002312,454.6433985233307,0.387468159198761,8523,73,48,8432,0
