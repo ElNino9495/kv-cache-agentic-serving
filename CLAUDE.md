@@ -164,7 +164,7 @@ s2_pool_Mhalf@64 vs int2, CI upper < +0.01 and ≤ 2x moved (A2+B2). Union rows 
 checks k <= M for every pool row on every pause before starting (no clamping), and C is rerun from scratch with
 RULES_JOBS = the four finished jobs, so it writes `rules_run5_20261122-122404.md`.
 
-### Kush's Experiments/ and the MixKVQ study (branch `mixkvq`, code ready, not run yet)
+### Kush's Experiments/ and the MixKVQ study (branch `mixkvq`; first run done, split job next)
 
 - Kush's work (origin/main `0f55253`, merged into branch `integrate-kush`): `Experiments/1-5`, Colab notebooks on
   Llama-3.2-1B, 10 recordings x 20 turns, KL vs exact. Per-channel key bits from past queries (close to MixKVQ,
@@ -180,6 +180,26 @@ RULES_JOBS = the four finished jobs, so it writes `rules_run5_20261122-122404.md
   Kush's DP keys, MixKVQ 2.3 + value bits from past attention / oracle; dNLL, KL, paired CIs, noise_ctrl (eager
   bf16); per-step A40 timings vs each pause's recorded duration (upper bounds). Two jobs: real targets (decide
   R1-R4) and run 4's self T=0.7 targets (information). Estimated peak 28.7 GiB.
+- MixKVQ study results (`kv_manager/results/gate_mixkvq/llama-3.1-8b-instruct-{real,self-T0.7}/`,
+  `rules_mixkvq_20261130-124941.md`; Great Lakes A40, run ids `20261130-124941-{real,self}`, 31/31 pauses each,
+  peak 32.5 GiB measured vs 28.7 estimated, 14 min of pause processing per job). Real targets (decide):
+  - R1 PASS: mixkvq_k2.7 - int2 = -0.0156 [-0.0333, -0.0024] (+0.0176 vs int2 +0.0332, 0.221 vs 0.200 bytes);
+    still +0.0183 [+0.0094, +0.0273] worse than int3 (-0.0008, 0.2625 bytes).
+  - R2 FAIL: mixkvq_k2.3_vpast - int3 = +0.0219 [+0.0093, +0.0365] (bytes 0.2095).
+  - R3 FAIL: vpast - mixkvq_k2.3 = +0.0021 [-0.0075, +0.0131]: past-attention value bits do not help.
+  - R4 PASS: vpast - voracle = +0.0175 > 2 s.d. noise 0.0069. voracle (bits from tool-output + target attention,
+    same keys) +0.0036, vs int3 +0.0044 [-0.0008, +0.0094] at 0.2095 bytes (20% below int3); self targets agree.
+  - Key allocators saturate: mixkvq 2.3 / 2.7 +0.0191 / +0.0176, erronly +0.0175 / +0.0147 (worse KL), Kush DP
+    +0.0180 both: the remaining damage is in the int2 values, not the keys (unlike the paper's emphasis).
+  - Timing (A40, plain PyTorch, upper bounds): MixKVQ tier search 19 ms median (fits 31/31 pauses); quantize +
+    dequantize 223 ms median (13.6 ms per 1k tokens; real kvm.quant int2 packing 118 ms); pause work fits 19/31
+    pauses (uniform int2 20/31), 41% of all 719; extra before first token mean 79 / p90 276 / max 410 ms. Kush DP
+    ~1 s (4/31), past attention as computed offline ~6 s (2/31). bf16 offload alone 174 ms (22/31).
+  - Caveat: uniform int3/int4 differed per pause (up to 0.017) from the uniform-only gate while int2 matched bit for
+    bit. Cause: kvm.quant divides by a Python int (CUDA: multiply by the reciprocal) while mixbits divided by a
+    tensor, so fp16 scales occasionally round 1 ulp apart. Within-run comparisons unaffected; per-pause int3 dNLL is
+    that sensitive to a 1-ulp change, so "wins beyond noise_ctrl" overcount. Fixed afterwards (mixbits matches
+    kvm.quant on CUDA, checked on every pause of later runs).
 
 ## GPU situation
 
