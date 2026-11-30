@@ -164,7 +164,7 @@ s2_pool_Mhalf@64 vs int2, CI upper < +0.01 and ≤ 2x moved (A2+B2). Union rows 
 checks k <= M for every pool row on every pause before starting (no clamping), and C is rerun from scratch with
 RULES_JOBS = the four finished jobs, so it writes `rules_run5_20261122-122404.md`.
 
-### Kush's Experiments/ and the MixKVQ study (branch `mixkvq`; done: R1 pass, R2-R3 fail, R4 pass, R5 fail)
+### Kush's Experiments/ and the MixKVQ study (branch `mixkvq`; done: R1 pass, R2-R3 fail, R4 pass, R5-R8 fail)
 
 - Kush's work (origin/main `0f55253`, merged into branch `integrate-kush`): `Experiments/1-5`, Colab notebooks on
   Llama-3.2-1B, 10 recordings x 20 turns, KL vs exact. Per-channel key bits from past queries (close to MixKVQ,
@@ -223,7 +223,7 @@ RULES_JOBS = the four finished jobs, so it writes `rules_run5_20261122-122404.md
     token 1435 / 3359 / 12800 ms (median / p90 / max); shorter than the recorded pause on 4/31.
   - Conclusion: no MixKVQ-style row buildable without the reply beats uniform int3 at ~20% fewer bytes; only rows
     using the reply's attention tie it.
-- Guess job (final experiment; code ready, not run; `run_mixbits --rows guess`, `ROWS=guess`; rules R6-R8 fixed in
+- Guess job (final experiment; `run_mixbits --rows guess`, `ROWS=guess`; rules R6-R8 fixed in
   `kv_manager/results/gate_mixkvq/RULES_R6.md` before running): Kush's guesser ported to the 8B, which guesses for itself
   during the pause on the exact cache (4 x 32 tokens, top-p 0.95, 2 from the tool header, 2 from the assistant header;
   one at a time on the shared history; squared attention from captured queries, checked against an eager replay in
@@ -233,6 +233,24 @@ RULES_JOBS = the four finished jobs, so it writes `rules_run5_20261122-122404.md
   R8: vpastguess - (mixkvq_k2.3 + voracle)/2 CI upper < 0 (closes at least half the gap). Bit agreement with voracle
   (floor and no floor) in samples.csv; guess texts in guesses.jsonl. Kush's 52-56% vs 30-37% agreement is the no-floor
   table; with the floor it was 16% vs 13% (2-bit). Estimated peak 28.7 GiB (+4-5 GiB measured before).
+- Guess job results (`kv_manager/results/gate_mixkvq/llama-3.1-8b-instruct-{real,self-T0.7}-guess/`,
+  `rules_mixkvq_20261130-152558-guess.md`; Great Lakes A40, run ids `20261130-152558-guess-{real,self}`, 31/31 pauses
+  each, kvm check 31/31, uniform rows identical to the split job, peak 33.1 GiB, 20 min). Real targets:
+  - R6 FAIL: vpastguess - mixkvq_k2.3 = -0.0017 [-0.0106, +0.0081] (KL -0.0037 [-0.0075, -0.0003]). Self T0.7 PASS
+    -0.0088 [-0.0158, -0.0022] (information; guesser and targets from the same model).
+  - R7 FAIL: vpastguess - int3 = +0.0168 [+0.0059, +0.0301]. R8 FAIL: closes 11% of the keys-only -> best-case gap
+    (self 44%).
+  - Rows: mixkvq_k2.3 +0.0184, vpast +0.0204, vguess +0.0154, vpastguess +0.0166, vpastguess_s1 +0.0158 (seed effect
+    -0.0009 [-0.0055, +0.0038]), voracle +0.0027. Past attention hurts on top of the guess on self targets (vguess -
+    vpastguess -0.0069 [-0.0141, -0.0007]).
+  - Bit agreement with voracle (real): guesser 61% no floor / 70% floor, past 40% / 54%, past+guess 47% / 59%:
+    Kush's pattern replicates, but vguess is still +0.0127 [+0.0049, +0.0230] worse than voracle.
+  - Timing (upper bounds): guesser 6.3 s median / 8.4 s max (generation 6.1 s, attention 0.2 s); vpastguess pause
+    work 13.7 s median; fits 2/31 pauses; mean extra before first token 13.2 s.
+  - Guesses: all tool-header guesses imitate tool output (often earlier pytest logs); 26/62 assistant-header guesses
+    also start with a tool output.
+  - Conclusion of the MixKVQ study: every value-bit source available before the reply (past attention R2/R3,
+    tool-output attention R5, the guesser R6-R8) loses to uniform int3; only the reply's own attention ties it.
 
 ## GPU situation
 
@@ -309,7 +327,7 @@ The fetch results were first committed under the repo-root `results/gate_fetch/`
 | Per-step fetch study run 3 (prefill fetch 128, anchored spec + spec_chain, guess log) | Done (A40): base 2 ties int3; base 1 beats int2 on the mean, not significantly |
 | Per-step fetch study run 5 (multi-guess spec, fetch pools, s2_k2score, k2v1 base; rules R1-R4) | Built and CPU-tested; five Great Lakes A40 jobs |
 | Per-step fetch study run 4 (base 1: prefill fetch 512; self-written targets T=0 / 0.7; KL) | Done (A40): s2@match beats int2 at equal memory, CI below 0, in all three jobs; ~42x the bytes moved |
-| MixKVQ study (branch `mixkvq`; first job R1-R4, split job R5) | Done (A40): R1 pass, R2 fail, R3 fail, R4 pass, R5 fail; nothing buildable beats uniform int3 |
+| MixKVQ study (branch `mixkvq`; first job R1-R4, split job R5, guess job R6-R8) | Done (A40): R1 pass, R2 fail, R3 fail, R4 pass, R5-R8 fail; nothing buildable (incl. Kush's guesser) beats uniform int3 |
 | M1: connector with uniform reload | Built, unit tests pass on CPU, never run on a GPU |
 | M2: draft scoring inside the connector | Skipped (gate NO-GO) |
 | M3: full replay benchmark + quality via forced decoding | Planned |

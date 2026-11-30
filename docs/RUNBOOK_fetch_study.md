@@ -259,13 +259,13 @@ send the newest `.tgz` anyway, or the `results/fetch_logs/` folder if no `.tgz` 
 
 ## Part C: MixKVQ study (30 Nov 2026, branch `mixkvq`; done)
 
-A separate study, not run with this runbook: two Great Lakes A40 submissions of
-`kv_manager/experiments/gate/greatlakes_mixkvq.sbatch` (`ROWS=study`, then `ROWS=split`), each with a real-target job
+A separate study, not run with this runbook: three Great Lakes A40 submissions of
+`kv_manager/experiments/gate/greatlakes_mixkvq.sbatch` (`ROWS=study`, `ROWS=split`, then `ROWS=guess`), each with a real-target job
 (decides the rules) and a self-target job (run 4's T=0.7 targets, for information). Llama-3.1-8B-Instruct, the gate's
 31 pauses. It asks whether query-aware mixed precision (MixKVQ, arXiv 2512.19206: per-channel key bits from query
 magnitude x channel range; plus per-token value bits from attention, Kush's allocator with a 1-bit floor) gives a
 memory saving over uniform int3 without a draft model. Rules were committed before each run
-(`kv_manager/results/gate_mixkvq/RULES.md`, `RULES_R5.md`). ΔNLL in nats per target token vs. bf16, paired 95%
+(`kv_manager/results/gate_mixkvq/RULES.md`, `RULES_R5.md`, `RULES_R6.md`). ΔNLL in nats per target token vs. bf16, paired 95%
 bootstrap CIs over pauses; real targets.
 
 | Rule | Test | Result |
@@ -275,11 +275,17 @@ bootstrap CIs over pauses; real targets.
 | R3 | Past-attention value bits help over MixKVQ 2.3 alone | **FAIL**: +0.0021 [−0.0075, +0.0131] |
 | R4 | Oracle value bits beat past-attention ones by > 2 s.d. of noise | **PASS**: gap 0.0175 > 0.0069 |
 | R5 | Value bits from the tool output's attention only (cache exact during the pause, compressed after the tool returns) not worse than int3, fewer bytes on every pause | **FAIL**: +0.0149 [+0.0063, +0.0241] (bytes 0.2095 vs 0.2625, fewer on every pause) |
+| R6 | Kush's guesser (8B guessing for itself during the pause, 4 x 32 tokens) + past attention beats keys only | **FAIL**: −0.0017 [−0.0106, +0.0081] |
+| R7 | The same not worse than int3, fewer bytes on every pause | **FAIL**: +0.0168 [+0.0059, +0.0301] |
+| R8 | The same closes at least half the gap from keys only to the best case | **FAIL**: closes 11% |
 
 Key numbers (split job, every row rerun in the same job): uniform int2 +0.0332, int3 −0.0001, int4 +0.0009;
 MixKVQ 2.3 +0.0184; tool-output value bits +0.0147; target (reply) value bits +0.0050; tool output + target
 +0.0027 (ties int3 at 20% fewer bytes, but needs the reply). Key-bit allocators saturate at ~+0.018: the remaining
 damage is in the int2 values. Timing (A40, plain PyTorch, upper bounds): MixKVQ key tiers 19 ms; quantization
 ~225 ms median; R5's row adds 1.4 s median / 3.4 s p90 / 12.8 s max before the first reply token, against recorded
-tool pauses of median 0.15 s. Conclusion: nothing buildable without seeing the reply beats uniform int3.
+tool pauses of median 0.15 s. Kush's guesser (guess job): +0.0154 alone, +0.0166 with past attention; it agrees with
+the best case's bits more often than past attention (61% vs 40% without the floor, as on the 1B), but that does not
+turn into quality, and it takes 6.3 s median per pause (13.7 s with past attention; fits 2/31 pauses).
+Conclusion: nothing buildable without seeing the reply, the guesser included, beats uniform int3.
 Results: `kv_manager/results/gate_mixkvq/`; details in each `summary.md`.
