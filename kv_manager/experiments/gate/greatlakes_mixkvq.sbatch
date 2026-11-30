@@ -11,7 +11,8 @@
 #   cd ~/kv-cache-agentic-serving/kv_manager && ACCOUNT=<your_account> bash experiments/gate/greatlakes_mixkvq.sbatch
 # Optional: JOBS="real" (or "self") for one job; RESUME=1 RUN_ID=<printed run id> JOBS="<job>" to resume one job.
 # ROWS=study (default: the first MixKVQ job, R1-R4) or ROWS=split (the best-case value bits split by source, R5;
-# rules in results/gate_mixkvq/RULES_R5.md; folders get a "-split" suffix).
+# rules in results/gate_mixkvq/RULES_R5.md; folders get a "-split" suffix) or ROWS=guess (Kush's guesser on the 8B,
+# R6-R8; rules in results/gate_mixkvq/RULES_R6.md; folders get a "-guess" suffix).
 # Before the smoke pause each job runs tests/test_mixbits.py on the GPU (if pytest is installed), including the CUDA
 # test that mixbits matches kvm.quant; run_mixbits also checks every pause's real KV and stops on a mismatch.
 # Output goes to the git-ignored RESULTS_ROOT (default results/cluster/): <root>/gate_mixkvq/<name>,
@@ -35,7 +36,8 @@ JOBS="${JOBS:-real self}"
 RESUME="${RESUME:-0}"
 RESULTS_ROOT="${RESULTS_ROOT:-results/cluster}"
 ROWS="${ROWS:-study}"
-case "$ROWS" in study) rsuf="" ;; split) rsuf="-split" ;; *) echo "bad ROWS '$ROWS' (study or split)" >&2; exit 1 ;; esac
+case "$ROWS" in study) rsuf="" ;; split) rsuf="-split" ;; guess) rsuf="-guess" ;;
+  *) echo "bad ROWS '$ROWS' (study, split or guess)" >&2; exit 1 ;; esac
 slug=$(basename "$TARGET" | tr '[:upper:]' '[:lower:]')
 folder() { case "$1" in real) echo "$slug-real$rsuf" ;; self) echo "$slug-self-T0.7$rsuf" ;;
            *) echo "bad JOBS entry '$1' (real or self)" >&2; exit 1 ;; esac; }

@@ -36,17 +36,35 @@ split by the source of the attention (MixKVQ@2.3 keys, 1-6 value bits, 1-bit flo
   mixkvq_k2.3_v2_exactpf diagnostic, in no rule: (a)'s mode with uniform int2 values, to separate the effect of the
                          exact tool-output prefill from the effect of the value bits
 "Old mode" = the tool output is prefilled on the compressed history, as in every other row.
+
+Row set "guess" (--rows guess; R6-R8): Kush's guesser (Experiments/5) ported to the 8B, which guesses for itself.
+During the pause, starting from the exact bf16 history cache, it writes N_GUESS = 4 guesses of GUESS_LEN = 32
+tokens (top-p 0.95): 2 start with the tool header (imagine the tool output), 2 with the assistant header (imagine the
+next message); it never sees the real tool output. The guesses run one after another on the shared history (each
+appends to its own copy; the history is never repeated 4x). Squared attention from the 32 sampled tokens' queries over
+the history (summed over guesses) is the guess signal. All rows: MixKVQ@2.3 keys, 1-6 value bits, 1-bit floor, the
+same byte budget; every row is rerun in this job, all in old mode.
+  mixkvq_k2.3_vpast          past attention (as in the first job)
+  mixkvq_k2.3_vguess         guesser attention only
+  mixkvq_k2.3_vpastguess     Kush's final method: share(past) + share(guess), share = per (layer, KV head) over the
+                             middle tokens
+  mixkvq_k2.3_vpastguess_s1  the same with guesser seed 1 (diagnostic, in no rule: how much sampling moves it)
+  mixkvq_k2.3_voracle        best case: tool-output + target attention (offline only)
+Bit agreement with the best case (share of middle tokens with the same value bits, mean |bit difference|) goes to
+samples.csv with the 1-bit floor on both sides and, as in Kush's table, without it (0-6 bits on both sides).
+Guess texts go to guesses.jsonl.
 Every pause first checks that uniform maps through mixbits equal run_gate's uniform rows bit for bit on that
 pause's KV (kvm.quant for 2/4 bits, fakequant for 3) and stops the job otherwise.
 
 Timing (per pause, per row; CUDA only, plain PyTorch, no packed formats or custom kernels, so upper bounds):
-  past_attn_ms   past attention from the last W queries (vpast rows only)
+  past_attn_ms   past attention from the last W queries (vpast / vpastguess rows)
+  guess_ms       the guesser: 4 x 32-token generation on the exact cache + its squared attention (guess rows)
   alloc_ms       the row's bit allocation (tier search / dynamic programme / value bisection, incl. error tables)
   quant_ms       quantize + dequantize the middle of every layer and write the reload cache (unfused)
   offload_ms     device -> pinned host copy of the row's compressed bytes
   reload_ms      pinned host -> device copy of the same bytes (after the pause; on the critical path regardless)
   pack_int2_ms   kvm.quant packing of the middle at int2 (uniform_int2 row only, a reference for real packing)
-  pause_work_ms  past_attn + alloc + quant + offload: the work that has to finish inside the tool pause
+  pause_work_ms  past_attn + guess + alloc + quant + offload: the work that has to finish inside the tool pause
 Each pause's recorded tool-call duration (pause_s) comes from the recording's timestamps (see summary.md); all 719
 recorded pauses go to pauses_all.csv.
 
@@ -66,6 +84,7 @@ import csv
 import json
 import math
 import time
+import zlib
 from pathlib import Path
 
 import torch
@@ -88,7 +107,15 @@ ROW_SETS = {
     # split job (R5): the best-case value bits split by the source of the attention
     "split": UNIFORM + ["mixkvq_k2.3", "mixkvq_k2.3_vtool", "mixkvq_k2.3_vtarget", "mixkvq_k2.3_voracle",
                         "mixkvq_k2.3_v2_exactpf"],
+    # guess job (R6-R8): Kush's guesser on the 8B vs past attention and the best case
+    "guess": UNIFORM + ["mixkvq_k2.3", "mixkvq_k2.3_vpast", "mixkvq_k2.3_vguess", "mixkvq_k2.3_vpastguess",
+                        "mixkvq_k2.3_vpastguess_s1", "mixkvq_k2.3_voracle"],
 }
+PAST_ROWS = ("mixkvq_k2.3_vpast", "mixkvq_k2.3_vpastguess", "mixkvq_k2.3_vpastguess_s1")
+GUESS_SEED = {"mixkvq_k2.3_vguess": 0, "mixkvq_k2.3_vpastguess": 0, "mixkvq_k2.3_vpastguess_s1": 1}
+N_GUESS, GUESS_LEN, TOP_P = 4, 32, 0.95     # Kush's Experiments/5 settings
+TOOL_HEADER = "<|start_header_id|>ipython<|end_header_id|>\n\n"   # data.LLAMA3's tool role
+
 # rows compressed after the tool output is prefilled on the exact cache (the cache stays exact during the pause)
 AFTER_TOOL = ("mixkvq_k2.3_vtool", "mixkvq_k2.3_v2_exactpf")
 CHUNK = 2048            # prefill chunk (sdpa), as run_gate
@@ -223,6 +250,58 @@ def make_cache(layers):
     return cache
 
 
+def sample_top_p(logits, p, gen):
+    """Kush's sampler: keep the smallest set of tokens whose probability reaches p, sample from it. (1, V) -> (1, 1)."""
+    probs = torch.softmax(logits.float(), dim=-1)
+    sp, order = probs.sort(dim=-1, descending=True)
+    sp[sp.cumsum(dim=-1) - sp > p] = 0
+    pick = torch.multinomial(sp / sp.sum(-1, keepdim=True), 1, generator=gen)
+    return order.gather(-1, pick)
+
+
+def guess_seed(instance_id, turn_no, seed):
+    return (seed * 1000003 + zlib.crc32(f"{instance_id}:{turn_no}".encode())) % (2 ** 63)
+
+
+def guess_attention(model, K16, V16, prompts, seed, dev, n_tok=GUESS_LEN, top_p=TOP_P):
+    """Kush's guesser: for each prompt (1, m), starting from the exact history cache (K16 / V16, not modified),
+    sample n_tok tokens and record the squared attention their queries give each history token. Returns
+    ((L, kvh, P) summed over prompts, generation ms, attention ms, [sampled token ids per prompt])."""
+    L, P = len(K16), K16[0].shape[2]
+    gen = torch.Generator(device=dev).manual_seed(seed)
+    total, gen_ms, att_ms, toks = None, 0.0, 0.0, []
+    for prompt in prompts:
+        m = prompt.shape[1]
+
+        def generate():
+            with QCapture(model, start=P, keep_from=P + m, stats=False) as cap:
+                cache = make_cache((K16[i], V16[i]) for i in range(L))
+                out = model(input_ids=prompt, past_key_values=cache, use_cache=True, logits_to_keep=1)
+                cache, lg = out.past_key_values, out.logits[:, -1]
+                words = []
+                for _ in range(n_tok):
+                    w = sample_top_p(lg, top_p, gen)
+                    words.append(w)
+                    out = model(input_ids=w, past_key_values=cache, use_cache=True, logits_to_keep=1)
+                    cache, lg = out.past_key_values, out.logits[:, -1]
+            return cache, cap, words
+        (cache, cap, words), ms = timed(dev, generate)
+        gen_ms += ms
+        pos = torch.arange(P + m, P + m + n_tok, device=dev)
+        a, ms = timed(dev, lambda: torch.stack(
+            [mb.sq_attention(cap.queries(i), cache.layers[i].keys[0], pos, P) for i in range(L)]))
+        att_ms += ms
+        total = a if total is None else total + a
+        toks.append(torch.cat(words, dim=1)[0].tolist())
+        del cache, cap
+    return total, gen_ms, att_ms, toks
+
+
+def share(w):
+    """Each (layer, KV head)'s weights as shares of their sum over the tokens (Kush's `share`)."""
+    return w / w.sum(dim=-1, keepdim=True).clamp(min=1e-30)
+
+
 def turn(model, cache, fresh, tgt, chunk=CHUNK):
     """Prefill the tool output on top of `cache`, teacher-force the target. Returns (log-probs (T, V), cache)."""
     cache, last = prefill(model, fresh, cache, chunk)
@@ -298,7 +377,8 @@ def run_pause(model, s, args, dev, mover_host):
     P, F, T = hist.shape[1], fresh.shape[1], tgt.shape[1]
     lo, hi = mb.middle(P, recent=args.recent)
     n_mid = hi - lo
-    need_past = "mixkvq_k2.3_vpast" in ROWS
+    need_past = any(r in PAST_ROWS for r in ROWS)
+    seeds = sorted({GUESS_SEED[r] for r in ROWS if r in GUESS_SEED})
     need_kush = any(r.startswith("kushdp") for r in ROWS)
     W = min(args.past_window, P) if need_past else 0
     info = {}
@@ -331,6 +411,15 @@ def run_pause(model, s, args, dev, mover_host):
             return torch.stack([mb.sq_attention(cap.queries(i), K16[i][0], pos_w, P) / cnt for i in range(L)])
         past, info["past_attn_ms"] = timed(dev, past_fn)
     del cap
+
+    # 2b. the guesser (guess rows): runs during the pause on the exact history cache
+    guess = {}
+    for sd in seeds:
+        g, gms, ams, toks = guess_attention(model, K16, V16, args.guess_prompts,
+                                            guess_seed(s["instance_id"], s["turn"], sd), dev)
+        guess[sd] = g
+        info[f"guess_gen_ms_s{sd}"], info[f"guess_attn_ms_s{sd}"] = gms, ams
+        info.setdefault("guess_tokens", {})[sd] = toks
 
     # 3. bf16 reference (tool output prefilled on the exact cache) + its queries' attention, split by source
     with QCapture(model, start=P, keep_from=P, stats=False) as capo:
@@ -382,6 +471,14 @@ def run_pause(model, s, args, dev, mover_host):
     verr, verr_ms = timed(dev, lambda: [mb.value_error_table(vmid[i]) for i in range(L)])
     weights = {"mixkvq_k2.3_vpast": past, "mixkvq_k2.3_voracle": oracle, "mixkvq_k2.3_vtool": tool_att,
                "mixkvq_k2.3_vtarget": tgt_att}
+
+    def past_plus_guess(g):
+        w = torch.zeros_like(g)
+        w[..., lo:hi] = share(past[..., lo:hi]) + share(g[..., lo:hi])
+        return w
+    for row, sd in GUESS_SEED.items():
+        if row in ROWS:
+            weights[row] = guess[sd] if row == "mixkvq_k2.3_vguess" else past_plus_guess(guess[sd])
     vbits = {}
     for name, wsrc in weights.items():
         if name not in ROWS:
@@ -391,6 +488,19 @@ def run_pause(model, s, args, dev, mover_host):
     for name in [r for r in ROWS if r.startswith("mixkvq_k2.3_")]:
         tiers[name], kbits_got[name] = tiers["mixkvq_k2.3"], kbits_got["mixkvq_k2.3"]
         alloc_ms.setdefault(name, alloc_ms["mixkvq_k2.3"])
+    # bit agreement with the best case (guess job): with the 1-bit floor on both sides, and without (Kush's table)
+    if seeds and "mixkvq_k2.3_voracle" in vbits:
+        srcs = [r for r in ("mixkvq_k2.3_vpast", "mixkvq_k2.3_vguess", "mixkvq_k2.3_vpastguess") if r in vbits]
+        nof = {r: [mb.allocate_values(verr[i], weights[r][i][:, lo:hi], 2.0, d, min_bits=0) for i in range(L)]
+               for r in srcs + ["mixkvq_k2.3_voracle"]}
+        for tag, mp in (("floor", vbits), ("nofloor", nof)):
+            ref = mp["mixkvq_k2.3_voracle"]
+            for r in srcs:
+                diff = torch.stack([(mp[r][i].float() - ref[i].float()).abs() for i in range(L)])
+                short = r.replace("mixkvq_k2.3_", "")
+                info[f"agree_{tag}_{short}"] = float((diff == 0).float().mean())
+                info[f"bitsoff_{tag}_{short}"] = float(diff.mean())
+        del nof
     del verr
     info.update(s_ms=s_ms, verr_ms=verr_ms)
 
@@ -417,7 +527,7 @@ def run_pause(model, s, args, dev, mover_host):
     base = {"instance_id": s["instance_id"], "turn": s["turn"], "hist_len": P, "fresh_len": F, "target_len": T,
             "n_mid": n_mid, "pause_s": s["pause_s"], "target_source": args.target_source}
     for row in ROWS:
-        r = {**base, "row": row, "past_attn_ms": 0.0, "alloc_ms": 0.0, "pack_int2_ms": float("nan"),
+        r = {**base, "row": row, "past_attn_ms": 0.0, "guess_ms": 0.0, "alloc_ms": 0.0, "pack_int2_ms": float("nan"),
              "after_tool_ms": float("nan"), "mode": "after_tool" if row in AFTER_TOOL else "pause"}
         if row in ("uniform_bf16", "noise_ctrl"):
             if row == "noise_ctrl":
@@ -452,8 +562,11 @@ def run_pause(model, s, args, dev, mover_host):
                 vb_sum += float(vmap.float().mean())
             kbits, vb = kb_sum / L, vb_sum / L
             r["alloc_ms"] = alloc_ms.get(row, 0.0)
-            if row == "mixkvq_k2.3_vpast":
+            if row in PAST_ROWS:
                 r["past_attn_ms"] = info["past_attn_ms"]
+            if row in GUESS_SEED:
+                sd = GUESS_SEED[row]
+                r["guess_ms"] = info[f"guess_gen_ms_s{sd}"] + info[f"guess_attn_ms_s{sd}"]
             if row == "uniform_int2" and torch.device(dev).type == "cuda":
                 def pack():
                     for i in range(L):
@@ -476,10 +589,10 @@ def run_pause(model, s, args, dev, mover_host):
                      reload_ms=mover_host.reload(compressed) if mover_host else float("nan"))
             if row in ("mixkvq_k2.3_voracle", "mixkvq_k2.3_vtarget"):
                 r["past_attn_ms"] = float("nan")   # future attention: not realizable, not timed
-            r["pause_work_ms"] = r["past_attn_ms"] + r["alloc_ms"] + r["quant_ms"] + r["offload_ms"]
+            r["pause_work_ms"] = r["past_attn_ms"] + r["guess_ms"] + r["alloc_ms"] + r["quant_ms"] + r["offload_ms"]
         rows.append(r)
     info.update(ref_nll=ref_nll.mean().item(), hist_len=P, fresh_len=F, target_len=T, n_mid=n_mid, W=W)
-    del K16, V16, kmid, vmid, toolkv
+    del K16, V16, kmid, vmid, toolkv, guess
     return rows, info
 
 
@@ -492,7 +605,8 @@ def main():
     p.add_argument("--target-source", choices=["real", "self"], default="real")
     p.add_argument("--self-targets", default=str(SELF_TARGETS), help="self_targets.jsonl (run 4, T=0.7)")
     p.add_argument("--rows", choices=sorted(ROW_SETS), default="study",
-                   help="study: the first MixKVQ job (R1-R4); split: best-case value bits split by source (R5)")
+                   help="study: the first MixKVQ job (R1-R4); split: best-case value bits split by source (R5); "
+                        "guess: Kush's guesser on the 8B (R6-R8)")
     p.add_argument("--past-window", type=int, default=4096, help="history queries used for past attention")
     p.add_argument("--recent", type=int, default=64)
     p.add_argument("--max-samples", type=int, default=0)
@@ -507,6 +621,7 @@ def main():
     suffix = "" if args.rows == "study" else f"-{args.rows}"
     out_dir = Path(args.out_dir or ROOT / "results" / "gate_mixkvq" / f"{model_slug(args.target)}-{tag}{suffix}")
     tok = AutoTokenizer.from_pretrained(args.target)
+    past_w = args.past_window if any(r in PAST_ROWS for r in ROW_SETS[args.rows]) else 0
     pauses = read_pauses(Path(args.samples_from))
     instances = [i for i in args.instances if i in pauses]
     selft = load_self_targets(Path(args.self_targets)) if args.target_source == "self" else {}
@@ -528,14 +643,15 @@ def main():
         d = getattr(cfg, "head_dim", None) or cfg.hidden_size // hq
         est = [(estimate_peak(n_params, cfg.num_hidden_layers, hq, kvh, d, cfg.vocab_size, len(s["hist_ids"]),
                               len(s["fresh_ids"]), len(s["target_ids"]),
-                              args.past_window if "mixkvq_k2.3_vpast" in ROW_SETS[args.rows] else 0), s)
+                              past_w), s)
                for s in samples]
         for e, s in est:
             print(f"{s['instance_id']} t{s['turn']}: history {len(s['hist_ids'])}, tool output {len(s['fresh_ids'])}, "
                   f"target {len(s['target_ids'])} -> {e / 2 ** 30:.1f} GiB")
         e, s = max(est, key=lambda x: x[0])
         print(f"max estimated peak {e / 2 ** 30:.1f} GiB ({s['instance_id']} t{s['turn']}); A40 usable ~44.3 GiB "
-              f"(the first MixKVQ job measured 32.5 GiB at sympy t72 against 28.7 estimated: add ~4 GiB)")
+              f"(measured at sympy t72: 32.5 GiB vs 28.7 estimated in the first MixKVQ job, 32.9 vs 27.7 in the split job: "
+              f"add ~4-5 GiB)")
         return
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -547,6 +663,7 @@ def main():
     else:
         metrics_path.unlink(missing_ok=True)
         samples_path.unlink(missing_ok=True)
+        (out_dir / "guesses.jsonl").unlink(missing_ok=True)
     with open(out_dir / "pauses_all.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["instance_id", "turn", "pause_s"])
@@ -568,6 +685,10 @@ def main():
         mb.quant_keys(x, torch.full((2, 4, 128), 2, device=dev))
         mb.value_error_table(x)
         mb.sq_attention(x.repeat(2, 1, 1), x, torch.arange(64, device=dev), 64)
+    # guesser prompts (Kush: half imagine the tool output, half the next message; tool ones first)
+    enc = lambda t: torch.tensor([tok.encode(t, add_special_tokens=False)], device=dev)
+    n_tool = N_GUESS - N_GUESS // 2
+    args.guess_prompts = [enc(TOOL_HEADER)] * n_tool + [enc(data.LLAMA3.gen_header)] * (N_GUESS // 2)
     mover_ok = torch.device(dev).type == "cuda"
     n = 0
     for s in samples:
@@ -589,6 +710,12 @@ def main():
             mover = Mover(dev, [scratch])
         rows, info = run_pause(model, s, args, dev, mover)
         del mover
+        gtok = info.pop("guess_tokens", None)
+        if gtok:
+            with open(out_dir / "guesses.jsonl", "a") as f:
+                for sd, toks in gtok.items():
+                    f.write(json.dumps({"instance_id": s["instance_id"], "turn": s["turn"], "seed": sd,
+                                        "guesses": [tok.decode(t) for t in toks]}) + "\n")
         peak = torch.cuda.max_memory_allocated(dev) / 2 ** 30 if mover_ok else float("nan")
         _append(metrics_path, rows)
         _append(samples_path, [{"instance_id": s["instance_id"], "turn": s["turn"], "pause_s": s["pause_s"],
@@ -600,6 +727,10 @@ def main():
             if k not in ("uniform_bf16", "noise_ctrl")), flush=True)
         extra = (f"; after-tool work vtool {by['mixkvq_k2.3_vtool']['after_tool_ms']:.0f} ms"
                  if "mixkvq_k2.3_vtool" in by else "")
+        if "mixkvq_k2.3_vpastguess" in by:
+            extra += (f"; guesser {by['mixkvq_k2.3_vpastguess']['guess_ms']:.0f} ms, bit agreement with best case "
+                      f"(floor) past {info['agree_floor_vpast']:.2f} guess {info['agree_floor_vguess']:.2f} "
+                      f"past+guess {info['agree_floor_vpastguess']:.2f}")
         print(f"  noise_ctrl {by['noise_ctrl']['delta_nll']:+.4f}, bf16 control {by['uniform_bf16']['delta_nll']:+.4f}; "
               f"pause work mixkvq_k2.3 {by['mixkvq_k2.3']['pause_work_ms']:.0f} ms vs recorded pause "
               f"{s['pause_s'] * 1000:.0f} ms{extra}; kvm.quant match {info['kvm_match']}; peak {peak:.1f} GiB; "
