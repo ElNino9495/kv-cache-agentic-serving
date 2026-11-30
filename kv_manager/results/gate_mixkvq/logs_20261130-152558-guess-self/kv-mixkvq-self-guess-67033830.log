@@ -1,0 +1,181 @@
+name, memory.total [MiB], driver_version
+NVIDIA A40, 46068 MiB, 595.71.05
+>> pytest not installed: skipping tests/test_mixbits.py (run_mixbits still checks every pause against run_gate's rows)
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights:  38%|███▊      | 110/291 [00:00<00:00, 1033.41it/s]Loading weights:  74%|███████▎  | 214/291 [00:00<00:00, 894.72it/s] Loading weights: 100%|██████████| 291/291 [00:00<00:00, 1068.93it/s]
+unsloth/Llama-3.1-8B-Instruct: 32 layers, 8 KV heads; targets self; 31 pauses -> results/cluster/gate_mixkvq_smoke/llama-3.1-8b-instruct-self-T0.7-guess
+
+sphinx-doc__sphinx-8548 turn 23: history 8523, tool output 73, target 43, recorded pause 0.141 s
+[transformers] Ignoring clean_up_tokenization_spaces=True for BPE tokenizer TokenizersBackend. The clean_up_tokenization post-processing step is designed for WordPiece tokenizers and is destructive for BPE (it strips spaces before punctuation). Set clean_up_tokenization_spaces=False to suppress this warning, or set clean_up_tokenization_spaces_for_bpe_even_though_it_will_corrupt_output=True to force cleanup anyway.
+  ref NLL 0.530; uniform_int2 -0.0385 @ 0.204 | uniform_int3 -0.0060 @ 0.266 | uniform_int4 -0.0229 @ 0.328 | mixkvq_k2.3 -0.0123 @ 0.213 | mixkvq_k2.3_vpast -0.0119 @ 0.213 | mixkvq_k2.3_vguess -0.0013 @ 0.213 | mixkvq_k2.3_vpastguess -0.0062 @ 0.213 | mixkvq_k2.3_vpastguess_s1 -0.0071 @ 0.213 | mixkvq_k2.3_voracle +0.0099 @ 0.213
+  noise_ctrl -0.0052, bf16 control +0.0000; pause work mixkvq_k2.3 205 ms vs recorded pause 141 ms; guesser 5456 ms, bit agreement with best case (floor) past 0.54 guess 0.71 past+guess 0.59; kvm.quant match True; peak 19.3 GiB; 25 s
+>> smoke pause done: results/cluster/gate_mixkvq_smoke/llama-3.1-8b-instruct-self-T0.7-guess/summary.md
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights: 100%|██████████| 291/291 [00:00<00:00, 13717.20it/s]
+unsloth/Llama-3.1-8B-Instruct: 32 layers, 8 KV heads; targets self; 31 pauses -> results/cluster/gate_mixkvq/llama-3.1-8b-instruct-self-T0.7-guess
+
+sphinx-doc__sphinx-8548 turn 23: history 8523, tool output 73, target 43, recorded pause 0.141 s
+[transformers] Ignoring clean_up_tokenization_spaces=True for BPE tokenizer TokenizersBackend. The clean_up_tokenization post-processing step is designed for WordPiece tokenizers and is destructive for BPE (it strips spaces before punctuation). Set clean_up_tokenization_spaces=False to suppress this warning, or set clean_up_tokenization_spaces_for_bpe_even_though_it_will_corrupt_output=True to force cleanup anyway.
+  ref NLL 0.530; uniform_int2 -0.0385 @ 0.204 | uniform_int3 -0.0060 @ 0.266 | uniform_int4 -0.0229 @ 0.328 | mixkvq_k2.3 -0.0123 @ 0.213 | mixkvq_k2.3_vpast -0.0119 @ 0.213 | mixkvq_k2.3_vguess -0.0013 @ 0.213 | mixkvq_k2.3_vpastguess -0.0062 @ 0.213 | mixkvq_k2.3_vpastguess_s1 -0.0071 @ 0.213 | mixkvq_k2.3_voracle +0.0099 @ 0.213
+  noise_ctrl -0.0052, bf16 control +0.0000; pause work mixkvq_k2.3 174 ms vs recorded pause 141 ms; guesser 5346 ms, bit agreement with best case (floor) past 0.54 guess 0.71 past+guess 0.59; kvm.quant match True; peak 19.3 GiB; 24 s
+
+sphinx-doc__sphinx-8548 turn 50: history 18627, tool output 604, target 31, recorded pause 0.718 s
+  ref NLL 0.545; uniform_int2 +0.0642 @ 0.199 | uniform_int3 +0.0020 @ 0.261 | uniform_int4 +0.0069 @ 0.323 | mixkvq_k2.3 +0.0476 @ 0.208 | mixkvq_k2.3_vpast +0.0374 @ 0.208 | mixkvq_k2.3_vguess +0.0271 @ 0.208 | mixkvq_k2.3_vpastguess +0.0214 @ 0.208 | mixkvq_k2.3_vpastguess_s1 +0.0360 @ 0.208 | mixkvq_k2.3_voracle +0.0028 @ 0.208
+  noise_ctrl +0.0009, bf16 control +0.0000; pause work mixkvq_k2.3 313 ms vs recorded pause 718 ms; guesser 6533 ms, bit agreement with best case (floor) past 0.57 guess 0.64 past+guess 0.62; kvm.quant match True; peak 24.9 GiB; 41 s
+
+sphinx-doc__sphinx-8548 turn 66: history 25528, tool output 57, target 45, recorded pause 0.151 s
+  ref NLL 0.022; uniform_int2 +0.0507 @ 0.198 | uniform_int3 +0.0081 @ 0.260 | uniform_int4 -0.0005 @ 0.323 | mixkvq_k2.3 +0.0407 @ 0.207 | mixkvq_k2.3_vpast +0.0135 @ 0.207 | mixkvq_k2.3_vguess +0.0010 @ 0.207 | mixkvq_k2.3_vpastguess +0.0003 @ 0.207 | mixkvq_k2.3_vpastguess_s1 +0.0003 @ 0.207 | mixkvq_k2.3_voracle +0.0004 @ 0.207
+  noise_ctrl -0.0009, bf16 control +0.0000; pause work mixkvq_k2.3 428 ms vs recorded pause 151 ms; guesser 7382 ms, bit agreement with best case (floor) past 0.53 guess 0.82 past+guess 0.58; kvm.quant match True; peak 26.6 GiB; 49 s
+
+sphinx-doc__sphinx-8548 turn 76: history 32027, tool output 478, target 35, recorded pause 0.160 s
+  ref NLL 0.474; uniform_int2 +0.0025 @ 0.198 | uniform_int3 +0.0009 @ 0.260 | uniform_int4 +0.0008 @ 0.322 | mixkvq_k2.3 +0.0068 @ 0.207 | mixkvq_k2.3_vpast -0.0015 @ 0.207 | mixkvq_k2.3_vguess -0.0066 @ 0.207 | mixkvq_k2.3_vpastguess +0.0006 @ 0.207 | mixkvq_k2.3_vpastguess_s1 -0.0068 @ 0.207 | mixkvq_k2.3_voracle -0.0062 @ 0.207
+  noise_ctrl -0.0024, bf16 control +0.0000; pause work mixkvq_k2.3 548 ms vs recorded pause 160 ms; guesser 8182 ms, bit agreement with best case (floor) past 0.55 guess 0.65 past+guess 0.63; kvm.quant match True; peak 31.4 GiB; 66 s
+
+django__django-11265 turn 19: history 8925, tool output 285, target 64, recorded pause 0.339 s
+  ref NLL 0.279; uniform_int2 +0.0799 @ 0.204 | uniform_int3 +0.0039 @ 0.266 | uniform_int4 -0.0040 @ 0.327 | mixkvq_k2.3 +0.0500 @ 0.213 | mixkvq_k2.3_vpast +0.0137 @ 0.213 | mixkvq_k2.3_vguess +0.0091 @ 0.213 | mixkvq_k2.3_vpastguess +0.0124 @ 0.213 | mixkvq_k2.3_vpastguess_s1 +0.0055 @ 0.213 | mixkvq_k2.3_voracle +0.0032 @ 0.213
+  noise_ctrl +0.0013, bf16 control +0.0000; pause work mixkvq_k2.3 155 ms vs recorded pause 339 ms; guesser 5348 ms, bit agreement with best case (floor) past 0.51 guess 0.63 past+guess 0.55; kvm.quant match True; peak 20.0 GiB; 24 s
+
+django__django-11265 turn 40: history 16037, tool output 267, target 42, recorded pause 0.144 s
+  ref NLL 0.249; uniform_int2 +0.0081 @ 0.200 | uniform_int3 -0.0071 @ 0.262 | uniform_int4 +0.0044 @ 0.324 | mixkvq_k2.3 +0.0013 @ 0.209 | mixkvq_k2.3_vpast +0.0014 @ 0.209 | mixkvq_k2.3_vguess +0.0103 @ 0.209 | mixkvq_k2.3_vpastguess -0.0008 @ 0.209 | mixkvq_k2.3_vpastguess_s1 -0.0079 @ 0.209 | mixkvq_k2.3_voracle +0.0167 @ 0.209
+  noise_ctrl +0.0055, bf16 control +0.0000; pause work mixkvq_k2.3 275 ms vs recorded pause 144 ms; guesser 6227 ms, bit agreement with best case (floor) past 0.61 guess 0.69 past+guess 0.65; kvm.quant match True; peak 23.5 GiB; 35 s
+
+django__django-11265 turn 58: history 26498, tool output 25, target 34, recorded pause 0.163 s
+  ref NLL 0.132; uniform_int2 +0.0706 @ 0.198 | uniform_int3 +0.0073 @ 0.260 | uniform_int4 -0.0015 @ 0.322 | mixkvq_k2.3 +0.0275 @ 0.207 | mixkvq_k2.3_vpast +0.0125 @ 0.207 | mixkvq_k2.3_vguess +0.0040 @ 0.207 | mixkvq_k2.3_vpastguess +0.0038 @ 0.207 | mixkvq_k2.3_vpastguess_s1 +0.0060 @ 0.207 | mixkvq_k2.3_voracle +0.0050 @ 0.207
+  noise_ctrl +0.0026, bf16 control +0.0000; pause work mixkvq_k2.3 454 ms vs recorded pause 163 ms; guesser 7515 ms, bit agreement with best case (floor) past 0.51 guess 0.87 past+guess 0.55; kvm.quant match True; peak 26.8 GiB; 51 s
+
+django__django-11265 turn 64: history 32175, tool output 310, target 45, recorded pause 0.131 s
+  ref NLL 0.182; uniform_int2 +0.0539 @ 0.198 | uniform_int3 -0.0182 @ 0.260 | uniform_int4 +0.0070 @ 0.322 | mixkvq_k2.3 +0.0590 @ 0.207 | mixkvq_k2.3_vpast +0.0400 @ 0.207 | mixkvq_k2.3_vguess +0.0104 @ 0.207 | mixkvq_k2.3_vpastguess +0.0224 @ 0.207 | mixkvq_k2.3_vpastguess_s1 +0.0125 @ 0.207 | mixkvq_k2.3_voracle +0.0055 @ 0.207
+  noise_ctrl -0.0025, bf16 control +0.0000; pause work mixkvq_k2.3 550 ms vs recorded pause 131 ms; guesser 8208 ms, bit agreement with best case (floor) past 0.52 guess 0.69 past+guess 0.58; kvm.quant match True; peak 31.5 GiB; 64 s
+
+sympy__sympy-12419 turn 23: history 8182, tool output 28, target 57, recorded pause 0.158 s
+  ref NLL 0.257; uniform_int2 +0.0334 @ 0.204 | uniform_int3 +0.0078 @ 0.266 | uniform_int4 -0.0008 @ 0.327 | mixkvq_k2.3 +0.0219 @ 0.213 | mixkvq_k2.3_vpast +0.0085 @ 0.213 | mixkvq_k2.3_vguess +0.0235 @ 0.213 | mixkvq_k2.3_vpastguess +0.0129 @ 0.213 | mixkvq_k2.3_vpastguess_s1 +0.0047 @ 0.213 | mixkvq_k2.3_voracle +0.0025 @ 0.213
+  noise_ctrl +0.0000, bf16 control +0.0000; pause work mixkvq_k2.3 143 ms vs recorded pause 158 ms; guesser 5259 ms, bit agreement with best case (floor) past 0.49 guess 0.76 past+guess 0.53; kvm.quant match True; peak 19.1 GiB; 22 s
+
+sympy__sympy-12419 turn 39: history 17042, tool output 245, target 45, recorded pause 0.870 s
+  ref NLL 0.669; uniform_int2 +0.0735 @ 0.199 | uniform_int3 +0.0155 @ 0.261 | uniform_int4 +0.0028 @ 0.324 | mixkvq_k2.3 +0.0489 @ 0.208 | mixkvq_k2.3_vpast +0.0845 @ 0.208 | mixkvq_k2.3_vguess +0.0170 @ 0.208 | mixkvq_k2.3_vpastguess +0.0310 @ 0.208 | mixkvq_k2.3_vpastguess_s1 +0.0440 @ 0.208 | mixkvq_k2.3_voracle +0.0010 @ 0.208
+  noise_ctrl +0.0027, bf16 control +0.0000; pause work mixkvq_k2.3 292 ms vs recorded pause 870 ms; guesser 6345 ms, bit agreement with best case (floor) past 0.48 guess 0.66 past+guess 0.53; kvm.quant match True; peak 23.9 GiB; 36 s
+
+sympy__sympy-12419 turn 58: history 24030, tool output 186, target 28, recorded pause 0.139 s
+  ref NLL 0.585; uniform_int2 +0.0045 @ 0.198 | uniform_int3 -0.0313 @ 0.261 | uniform_int4 -0.0030 @ 0.323 | mixkvq_k2.3 +0.0523 @ 0.208 | mixkvq_k2.3_vpast +0.0430 @ 0.208 | mixkvq_k2.3_vguess +0.0005 @ 0.208 | mixkvq_k2.3_vpastguess +0.0431 @ 0.208 | mixkvq_k2.3_vpastguess_s1 +0.0802 @ 0.208 | mixkvq_k2.3_voracle +0.0018 @ 0.208
+  noise_ctrl +0.0018, bf16 control +0.0000; pause work mixkvq_k2.3 411 ms vs recorded pause 139 ms; guesser 7204 ms, bit agreement with best case (floor) past 0.56 guess 0.72 past+guess 0.61; kvm.quant match True; peak 26.9 GiB; 48 s
+
+sympy__sympy-12419 turn 72: history 33844, tool output 2901, target 40, recorded pause 1.262 s
+  ref NLL 0.572; uniform_int2 +0.0913 @ 0.197 | uniform_int3 +0.0212 @ 0.260 | uniform_int4 +0.0057 @ 0.322 | mixkvq_k2.3 +0.0874 @ 0.206 | mixkvq_k2.3_vpast +0.0438 @ 0.206 | mixkvq_k2.3_vguess +0.0232 @ 0.206 | mixkvq_k2.3_vpastguess +0.0330 @ 0.206 | mixkvq_k2.3_vpastguess_s1 +0.0389 @ 0.206 | mixkvq_k2.3_voracle +0.0141 @ 0.206
+  noise_ctrl +0.0009, bf16 control +0.0000; pause work mixkvq_k2.3 578 ms vs recorded pause 1262 ms; guesser 8412 ms, bit agreement with best case (floor) past 0.61 guess 0.60 past+guess 0.68; kvm.quant match True; peak 33.1 GiB; 105 s
+
+astropy__astropy-13398 turn 11: history 8542, tool output 657, target 38, recorded pause 0.159 s
+  ref NLL 0.258; uniform_int2 +0.0268 @ 0.204 | uniform_int3 +0.0117 @ 0.266 | uniform_int4 +0.0063 @ 0.328 | mixkvq_k2.3 +0.0254 @ 0.213 | mixkvq_k2.3_vpast +0.0214 @ 0.213 | mixkvq_k2.3_vguess +0.0164 @ 0.213 | mixkvq_k2.3_vpastguess +0.0214 @ 0.213 | mixkvq_k2.3_vpastguess_s1 +0.0147 @ 0.213 | mixkvq_k2.3_voracle +0.0156 @ 0.213
+  noise_ctrl +0.0020, bf16 control +0.0000; pause work mixkvq_k2.3 149 ms vs recorded pause 159 ms; guesser 5301 ms, bit agreement with best case (floor) past 0.52 guess 0.66 past+guess 0.57; kvm.quant match True; peak 19.9 GiB; 25 s
+
+astropy__astropy-13398 turn 28: history 16215, tool output 150, target 47, recorded pause 0.181 s
+  ref NLL 0.228; uniform_int2 +0.0226 @ 0.200 | uniform_int3 -0.0051 @ 0.262 | uniform_int4 -0.0043 @ 0.324 | mixkvq_k2.3 -0.0188 @ 0.209 | mixkvq_k2.3_vpast -0.0074 @ 0.209 | mixkvq_k2.3_vguess -0.0029 @ 0.209 | mixkvq_k2.3_vpastguess -0.0002 @ 0.209 | mixkvq_k2.3_vpastguess_s1 +0.0020 @ 0.209 | mixkvq_k2.3_voracle +0.0120 @ 0.209
+  noise_ctrl -0.0038, bf16 control +0.0000; pause work mixkvq_k2.3 277 ms vs recorded pause 181 ms; guesser 6252 ms, bit agreement with best case (floor) past 0.57 guess 0.71 past+guess 0.62; kvm.quant match True; peak 23.0 GiB; 34 s
+
+astropy__astropy-13398 turn 43: history 25561, tool output 33, target 53, recorded pause 0.186 s
+  ref NLL 0.269; uniform_int2 +0.0292 @ 0.198 | uniform_int3 -0.0016 @ 0.260 | uniform_int4 +0.0046 @ 0.323 | mixkvq_k2.3 -0.0038 @ 0.207 | mixkvq_k2.3_vpast +0.0010 @ 0.207 | mixkvq_k2.3_vguess +0.0053 @ 0.207 | mixkvq_k2.3_vpastguess +0.0084 @ 0.207 | mixkvq_k2.3_vpastguess_s1 +0.0039 @ 0.207 | mixkvq_k2.3_voracle +0.0045 @ 0.207
+  noise_ctrl -0.0016, bf16 control +0.0000; pause work mixkvq_k2.3 438 ms vs recorded pause 186 ms; guesser 7395 ms, bit agreement with best case (floor) past 0.52 guess 0.78 past+guess 0.56; kvm.quant match True; peak 26.6 GiB; 49 s
+
+pytest-dev__pytest-5787 turn 12: history 8268, tool output 66, target 64, recorded pause 0.176 s
+  ref NLL 0.403; uniform_int2 +0.0121 @ 0.204 | uniform_int3 -0.0132 @ 0.266 | uniform_int4 +0.0006 @ 0.328 | mixkvq_k2.3 +0.0063 @ 0.213 | mixkvq_k2.3_vpast +0.0116 @ 0.213 | mixkvq_k2.3_vguess +0.0139 @ 0.213 | mixkvq_k2.3_vpastguess +0.0143 @ 0.213 | mixkvq_k2.3_vpastguess_s1 +0.0112 @ 0.213 | mixkvq_k2.3_voracle +0.0143 @ 0.213
+  noise_ctrl +0.0006, bf16 control +0.0000; pause work mixkvq_k2.3 145 ms vs recorded pause 176 ms; guesser 5268 ms, bit agreement with best case (floor) past 0.54 guess 0.76 past+guess 0.57; kvm.quant match True; peak 19.2 GiB; 22 s
+
+pytest-dev__pytest-5787 turn 28: history 16854, tool output 33, target 64, recorded pause 0.153 s
+  ref NLL 0.642; uniform_int2 +0.0108 @ 0.199 | uniform_int3 +0.0027 @ 0.262 | uniform_int4 -0.0032 @ 0.324 | mixkvq_k2.3 -0.0013 @ 0.209 | mixkvq_k2.3_vpast -0.0050 @ 0.209 | mixkvq_k2.3_vguess +0.0074 @ 0.209 | mixkvq_k2.3_vpastguess -0.0042 @ 0.209 | mixkvq_k2.3_vpastguess_s1 -0.0004 @ 0.209 | mixkvq_k2.3_voracle -0.0063 @ 0.209
+  noise_ctrl -0.0069, bf16 control +0.0000; pause work mixkvq_k2.3 288 ms vs recorded pause 153 ms; guesser 6323 ms, bit agreement with best case (floor) past 0.54 guess 0.69 past+guess 0.59; kvm.quant match True; peak 22.9 GiB; 35 s
+
+pytest-dev__pytest-5787 turn 35: history 24021, tool output 120, target 30, recorded pause 0.827 s
+  ref NLL 0.360; uniform_int2 +0.0188 @ 0.198 | uniform_int3 +0.0302 @ 0.260 | uniform_int4 +0.0025 @ 0.323 | mixkvq_k2.3 +0.0274 @ 0.207 | mixkvq_k2.3_vpast +0.0355 @ 0.207 | mixkvq_k2.3_vguess -0.0115 @ 0.207 | mixkvq_k2.3_vpastguess +0.0474 @ 0.207 | mixkvq_k2.3_vpastguess_s1 +0.0427 @ 0.207 | mixkvq_k2.3_voracle -0.0279 @ 0.207
+  noise_ctrl +0.0076, bf16 control +0.0000; pause work mixkvq_k2.3 411 ms vs recorded pause 827 ms; guesser 7203 ms, bit agreement with best case (floor) past 0.50 guess 0.75 past+guess 0.56; kvm.quant match True; peak 26.4 GiB; 47 s
+
+pydata__xarray-4687 turn 17: history 8305, tool output 33, target 39, recorded pause 0.169 s
+  ref NLL 0.155; uniform_int2 +0.0187 @ 0.203 | uniform_int3 +0.0065 @ 0.265 | uniform_int4 -0.0073 @ 0.327 | mixkvq_k2.3 +0.0080 @ 0.212 | mixkvq_k2.3_vpast -0.0024 @ 0.212 | mixkvq_k2.3_vguess -0.0016 @ 0.212 | mixkvq_k2.3_vpastguess +0.0021 @ 0.212 | mixkvq_k2.3_vpastguess_s1 +0.0039 @ 0.212 | mixkvq_k2.3_voracle +0.0056 @ 0.212
+  noise_ctrl -0.0024, bf16 control +0.0000; pause work mixkvq_k2.3 146 ms vs recorded pause 169 ms; guesser 5273 ms, bit agreement with best case (floor) past 0.51 guess 0.78 past+guess 0.56; kvm.quant match True; peak 19.1 GiB; 22 s
+
+pydata__xarray-4687 turn 44: history 16198, tool output 34, target 39, recorded pause 1.700 s
+  ref NLL 0.160; uniform_int2 +0.0460 @ 0.200 | uniform_int3 +0.0061 @ 0.262 | uniform_int4 +0.0039 @ 0.324 | mixkvq_k2.3 +0.0179 @ 0.209 | mixkvq_k2.3_vpast +0.0131 @ 0.209 | mixkvq_k2.3_vguess +0.0107 @ 0.209 | mixkvq_k2.3_vpastguess +0.0048 @ 0.209 | mixkvq_k2.3_vpastguess_s1 +0.0085 @ 0.209 | mixkvq_k2.3_voracle +0.0034 @ 0.209
+  noise_ctrl +0.0006, bf16 control +0.0000; pause work mixkvq_k2.3 277 ms vs recorded pause 1700 ms; guesser 6247 ms, bit agreement with best case (floor) past 0.53 guess 0.80 past+guess 0.57; kvm.quant match True; peak 22.4 GiB; 33 s
+
+pydata__xarray-4687 turn 65: history 24652, tool output 95, target 38, recorded pause 51.194 s
+  ref NLL 0.286; uniform_int2 +0.0228 @ 0.198 | uniform_int3 +0.0039 @ 0.261 | uniform_int4 -0.0009 @ 0.323 | mixkvq_k2.3 +0.0224 @ 0.207 | mixkvq_k2.3_vpast +0.0109 @ 0.207 | mixkvq_k2.3_vguess +0.0115 @ 0.207 | mixkvq_k2.3_vpastguess +0.0143 @ 0.207 | mixkvq_k2.3_vpastguess_s1 +0.0096 @ 0.207 | mixkvq_k2.3_voracle +0.0055 @ 0.207
+  noise_ctrl -0.0034, bf16 control +0.0000; pause work mixkvq_k2.3 423 ms vs recorded pause 51194 ms; guesser 7284 ms, bit agreement with best case (floor) past 0.55 guess 0.76 past+guess 0.61; kvm.quant match True; peak 26.5 GiB; 48 s
+
+pydata__xarray-4687 turn 85: history 32285, tool output 739, target 35, recorded pause 7.029 s
+  ref NLL 0.275; uniform_int2 +0.1122 @ 0.198 | uniform_int3 +0.0183 @ 0.260 | uniform_int4 -0.0035 @ 0.322 | mixkvq_k2.3 +0.0750 @ 0.207 | mixkvq_k2.3_vpast +0.0364 @ 0.207 | mixkvq_k2.3_vguess -0.0072 @ 0.207 | mixkvq_k2.3_vpastguess +0.0205 @ 0.207 | mixkvq_k2.3_vpastguess_s1 +0.0205 @ 0.207 | mixkvq_k2.3_voracle -0.0148 @ 0.207
+  noise_ctrl +0.0009, bf16 control +0.0000; pause work mixkvq_k2.3 552 ms vs recorded pause 7029 ms; guesser 8221 ms, bit agreement with best case (floor) past 0.56 guess 0.62 past+guess 0.64; kvm.quant match True; peak 31.6 GiB; 70 s
+
+mwaskom__seaborn-3069 turn 23: history 8089, tool output 161, target 28, recorded pause 0.143 s
+  ref NLL 0.281; uniform_int2 +0.0063 @ 0.204 | uniform_int3 +0.0047 @ 0.266 | uniform_int4 -0.0115 @ 0.328 | mixkvq_k2.3 -0.0122 @ 0.213 | mixkvq_k2.3_vpast -0.0196 @ 0.213 | mixkvq_k2.3_vguess -0.0182 @ 0.213 | mixkvq_k2.3_vpastguess -0.0268 @ 0.213 | mixkvq_k2.3_vpastguess_s1 -0.0180 @ 0.213 | mixkvq_k2.3_voracle -0.0079 @ 0.213
+  noise_ctrl -0.0008, bf16 control +0.0000; pause work mixkvq_k2.3 142 ms vs recorded pause 143 ms; guesser 5245 ms, bit agreement with best case (floor) past 0.52 guess 0.68 past+guess 0.56; kvm.quant match True; peak 19.3 GiB; 22 s
+
+mwaskom__seaborn-3069 turn 43: history 16063, tool output 100, target 64, recorded pause 0.171 s
+  ref NLL 0.598; uniform_int2 +0.0058 @ 0.200 | uniform_int3 +0.0055 @ 0.262 | uniform_int4 +0.0016 @ 0.324 | mixkvq_k2.3 +0.0075 @ 0.209 | mixkvq_k2.3_vpast +0.0115 @ 0.209 | mixkvq_k2.3_vguess +0.0156 @ 0.209 | mixkvq_k2.3_vpastguess +0.0101 @ 0.209 | mixkvq_k2.3_vpastguess_s1 +0.0143 @ 0.209 | mixkvq_k2.3_voracle +0.0096 @ 0.209
+  noise_ctrl -0.0009, bf16 control +0.0000; pause work mixkvq_k2.3 275 ms vs recorded pause 171 ms; guesser 6232 ms, bit agreement with best case (floor) past 0.53 guess 0.74 past+guess 0.58; kvm.quant match True; peak 22.7 GiB; 34 s
+
+mwaskom__seaborn-3069 turn 67: history 24577, tool output 30, target 26, recorded pause 1.252 s
+  ref NLL 0.435; uniform_int2 +0.1079 @ 0.198 | uniform_int3 -0.0047 @ 0.260 | uniform_int4 +0.0125 @ 0.323 | mixkvq_k2.3 +0.0540 @ 0.207 | mixkvq_k2.3_vpast +0.0943 @ 0.207 | mixkvq_k2.3_vguess +0.0007 @ 0.207 | mixkvq_k2.3_vpastguess +0.0374 @ 0.207 | mixkvq_k2.3_vpastguess_s1 +0.0383 @ 0.207 | mixkvq_k2.3_voracle -0.0024 @ 0.207
+  noise_ctrl +0.0029, bf16 control +0.0000; pause work mixkvq_k2.3 421 ms vs recorded pause 1252 ms; guesser 7279 ms, bit agreement with best case (floor) past 0.51 guess 0.84 past+guess 0.57; kvm.quant match True; peak 25.9 GiB; 48 s
+
+psf__requests-2931 turn 21: history 8425, tool output 858, target 49, recorded pause 0.148 s
+  ref NLL 0.680; uniform_int2 +0.0715 @ 0.204 | uniform_int3 +0.0041 @ 0.266 | uniform_int4 +0.0089 @ 0.327 | mixkvq_k2.3 +0.0428 @ 0.213 | mixkvq_k2.3_vpast +0.0651 @ 0.213 | mixkvq_k2.3_vguess +0.0588 @ 0.213 | mixkvq_k2.3_vpastguess +0.0539 @ 0.213 | mixkvq_k2.3_vpastguess_s1 +0.0478 @ 0.213 | mixkvq_k2.3_voracle +0.0460 @ 0.213
+  noise_ctrl +0.0053, bf16 control +0.0000; pause work mixkvq_k2.3 148 ms vs recorded pause 148 ms; guesser 5288 ms, bit agreement with best case (floor) past 0.50 guess 0.63 past+guess 0.56; kvm.quant match True; peak 19.9 GiB; 26 s
+
+psf__requests-2931 turn 43: history 16625, tool output 101, target 25, recorded pause 0.319 s
+  ref NLL 0.591; uniform_int2 -0.0137 @ 0.199 | uniform_int3 -0.0021 @ 0.261 | uniform_int4 -0.0035 @ 0.324 | mixkvq_k2.3 -0.0122 @ 0.208 | mixkvq_k2.3_vpast +0.0011 @ 0.208 | mixkvq_k2.3_vguess -0.0124 @ 0.208 | mixkvq_k2.3_vpastguess -0.0110 @ 0.208 | mixkvq_k2.3_vpastguess_s1 -0.0111 @ 0.208 | mixkvq_k2.3_voracle -0.0036 @ 0.208
+  noise_ctrl +0.0026, bf16 control +0.0000; pause work mixkvq_k2.3 285 ms vs recorded pause 319 ms; guesser 6296 ms, bit agreement with best case (floor) past 0.54 guess 0.70 past+guess 0.59; kvm.quant match True; peak 22.9 GiB; 34 s
+
+scikit-learn__scikit-learn-11310 turn 22: history 8058, tool output 332, target 42, recorded pause 17.103 s
+  ref NLL 0.270; uniform_int2 +0.0407 @ 0.204 | uniform_int3 +0.0071 @ 0.266 | uniform_int4 -0.0005 @ 0.328 | mixkvq_k2.3 +0.0375 @ 0.213 | mixkvq_k2.3_vpast +0.1394 @ 0.213 | mixkvq_k2.3_vguess -0.0044 @ 0.213 | mixkvq_k2.3_vpastguess +0.0599 @ 0.213 | mixkvq_k2.3_vpastguess_s1 +0.0575 @ 0.213 | mixkvq_k2.3_voracle -0.0102 @ 0.213
+  noise_ctrl -0.0045, bf16 control +0.0000; pause work mixkvq_k2.3 141 ms vs recorded pause 17103 ms; guesser 5242 ms, bit agreement with best case (floor) past 0.49 guess 0.66 past+guess 0.54; kvm.quant match True; peak 19.6 GiB; 23 s
+
+scikit-learn__scikit-learn-11310 turn 50: history 16064, tool output 108, target 49, recorded pause 0.155 s
+  ref NLL 0.134; uniform_int2 +0.0013 @ 0.199 | uniform_int3 -0.0078 @ 0.262 | uniform_int4 -0.0035 @ 0.324 | mixkvq_k2.3 -0.0097 @ 0.208 | mixkvq_k2.3_vpast -0.0042 @ 0.208 | mixkvq_k2.3_vguess +0.0120 @ 0.208 | mixkvq_k2.3_vpastguess -0.0068 @ 0.208 | mixkvq_k2.3_vpastguess_s1 -0.0050 @ 0.208 | mixkvq_k2.3_voracle -0.0086 @ 0.208
+  noise_ctrl -0.0008, bf16 control +0.0000; pause work mixkvq_k2.3 276 ms vs recorded pause 155 ms; guesser 6230 ms, bit agreement with best case (floor) past 0.58 guess 0.71 past+guess 0.63; kvm.quant match True; peak 22.8 GiB; 33 s
+
+pallets__flask-5014 turn 22: history 8014, tool output 357, target 52, recorded pause 0.143 s
+  ref NLL 0.396; uniform_int2 +0.0176 @ 0.205 | uniform_int3 +0.0042 @ 0.267 | uniform_int4 +0.0049 @ 0.328 | mixkvq_k2.3 +0.0098 @ 0.214 | mixkvq_k2.3_vpast +0.0017 @ 0.214 | mixkvq_k2.3_vguess +0.0141 @ 0.214 | mixkvq_k2.3_vpastguess +0.0141 @ 0.214 | mixkvq_k2.3_vpastguess_s1 +0.0032 @ 0.214 | mixkvq_k2.3_voracle +0.0083 @ 0.214
+  noise_ctrl +0.0011, bf16 control +0.0000; pause work mixkvq_k2.3 142 ms vs recorded pause 143 ms; guesser 5250 ms, bit agreement with best case (floor) past 0.56 guess 0.67 past+guess 0.60; kvm.quant match True; peak 19.6 GiB; 23 s
+
+pallets__flask-5014 turn 38: history 17955, tool output 33, target 29, recorded pause 0.320 s
+  ref NLL 0.287; uniform_int2 +0.0251 @ 0.199 | uniform_int3 +0.0050 @ 0.261 | uniform_int4 +0.0039 @ 0.323 | mixkvq_k2.3 +0.0183 @ 0.208 | mixkvq_k2.3_vpast +0.0477 @ 0.208 | mixkvq_k2.3_vguess +0.0111 @ 0.208 | mixkvq_k2.3_vpastguess +0.0175 @ 0.208 | mixkvq_k2.3_vpastguess_s1 +0.0278 @ 0.208 | mixkvq_k2.3_voracle +0.0067 @ 0.208
+  noise_ctrl +0.0036, bf16 control +0.0000; pause work mixkvq_k2.3 308 ms vs recorded pause 320 ms; guesser 6458 ms, bit agreement with best case (floor) past 0.47 guess 0.81 past+guess 0.52; kvm.quant match True; peak 23.1 GiB; 36 s
+>> results/cluster/gate_mixkvq/llama-3.1-8b-instruct-self-T0.7-guess/summary.md
+# MixKVQ study: pre-registered decision rules
+
+## Rules (verbatim)
+
+- R6 (does Kush's guesser help on the 8B): mixkvq_k2.3_vpastguess (Kush's final method: MixKVQ keys at 2.3 average key bits + per-token value bits from share(past attention) + share(guesser attention), 1-bit floor, the same byte budget; the 8B guesses for itself during the pause, 4 guesses x 32 tokens, top-p 0.95, half from the tool header and half from the assistant header) beats keys only: the 95% CI upper bound of mean dNLL(mixkvq_k2.3_vpastguess) - dNLL(mixkvq_k2.3) is below 0.
+- R7 (memory saving with the guesser): mixkvq_k2.3_vpastguess is not worse than uniform_int3: the 95% CI upper bound of mean dNLL(mixkvq_k2.3_vpastguess) - dNLL(uniform_int3) is below +0.01, AND its bytes are below uniform_int3's on every pause.
+- R8 (how much of the best case the guesser reaches): mixkvq_k2.3_vpastguess closes at least half of the gap from keys only to the best case: the 95% CI upper bound of mean [dNLL(mixkvq_k2.3_vpastguess) - (dNLL(mixkvq_k2.3) + dNLL(mixkvq_k2.3_voracle)) / 2] is below 0.
+- Judge R6-R8 only on the rows named in them; do not substitute another row (mixkvq_k2.3_vguess, mixkvq_k2.3_vpast or mixkvq_k2.3_vpastguess_s1) after the fact. Timing is reported, not ruled on.
+
+## How they are tested
+
+- CIs are paired 95% bootstrap CIs over pauses (plot_gate.paired_ci: 2000 resamples, seed 0); means are over pauses; every row is rerun in the same job, so every comparison is within one run.
+- The verdicts are taken on the real-target job (the gate's recorded next agent messages, <= 256 tokens). The self-target job (run 4's T=0.7 targets, <= 64 tokens) is tested the same way and reported for information only.
+- Rows, guesser settings (Kush's Experiments/5: 4 x 32 tokens, top-p 0.95, seed 0 for the ruled rows) and algorithms are fixed in run_mixbits.py (--rows guess) before the run; nothing is tuned on these pauses. mixkvq_k2.3_vguess, mixkvq_k2.3_vpast and mixkvq_k2.3_vpastguess_s1 (guesser seed 1) are diagnostics.
+
+## Jobs
+
+- llama-3.1-8b-instruct-real-guess: real targets, 31 pauses, run id 20261130-152558-guess-real
+- llama-3.1-8b-instruct-self-T0.7-guess: self targets, 31 pauses, run id 20261130-152558-guess-self
+
+## Verdicts
+
+- **R6: FAIL**
+  - llama-3.1-8b-instruct-real-guess (real): FAIL
+    - mixkvq_k2.3_vpastguess - mixkvq_k2.3 = -0.0017 [-0.0104, +0.0083]: CI upper < 0 -> no
+  - llama-3.1-8b-instruct-self-T0.7-guess (self): PASS (for information; not part of the verdict)
+    - mixkvq_k2.3_vpastguess - mixkvq_k2.3 = -0.0088 [-0.0162, -0.0022]: CI upper < 0 -> yes
+- **R7: FAIL**
+  - llama-3.1-8b-instruct-real-guess (real): FAIL
+    - mixkvq_k2.3_vpastguess - uniform_int3 = +0.0168 [+0.0059, +0.0301]: CI upper < +0.01 -> no
+    - bytes 0.2095 vs 0.2625 of bf16 (mean); fewer bytes on every pause -> yes
+  - llama-3.1-8b-instruct-self-T0.7-guess (self): FAIL (for information; not part of the verdict)
+    - mixkvq_k2.3_vpastguess - uniform_int3 = +0.0120 [+0.0049, +0.0196]: CI upper < +0.01 -> no
+    - bytes 0.2095 vs 0.2625 of bf16 (mean); fewer bytes on every pause -> yes
+- **R8: FAIL**
+  - llama-3.1-8b-instruct-real-guess (real): FAIL
+    - mixkvq_k2.3_vpastguess - (mixkvq_k2.3 + voracle) / 2 = +0.0061 [-0.0023, +0.0165]: CI upper < 0 -> no
+    - (not tested) gap keys only - best case = +0.0157 [+0.0080, +0.0236]; closed by the guesser = +0.0017 [-0.0083, +0.0104] (11% of the mean gap)
+  - llama-3.1-8b-instruct-self-T0.7-guess (self): FAIL (for information; not part of the verdict)
+    - mixkvq_k2.3_vpastguess - (mixkvq_k2.3 + voracle) / 2 = +0.0011 [-0.0038, +0.0067]: CI upper < 0 -> no
+    - (not tested) gap keys only - best case = +0.0200 [+0.0099, +0.0309]; closed by the guesser = +0.0088 [+0.0022, +0.0162] (44% of the mean gap)
+wrote results/cluster/gate_mixkvq/rules_mixkvq_20261130-152558-guess.md
