@@ -10,6 +10,10 @@
 # data/swe/raw/*.traj.json, which hold the tool-call timestamps). Submit from the checkout:
 #   cd ~/kv-cache-agentic-serving/kv_manager && ACCOUNT=<your_account> bash experiments/gate/greatlakes_mixkvq.sbatch
 # Optional: JOBS="real" (or "self") for one job; RESUME=1 RUN_ID=<printed run id> JOBS="<job>" to resume one job.
+# ROWS=study (default: the first MixKVQ job, R1-R4) or ROWS=split (the best-case value bits split by source, R5;
+# rules in results/gate_mixkvq/RULES_R5.md; folders get a "-split" suffix).
+# Before the smoke pause each job runs tests/test_mixbits.py on the GPU (if pytest is installed), including the CUDA
+# test that mixbits matches kvm.quant; run_mixbits also checks every pause's real KV and stops on a mismatch.
 # Output goes to the git-ignored RESULTS_ROOT (default results/cluster/): <root>/gate_mixkvq/<name>,
 # <root>/gate_mixkvq_smoke/<name>, status markers, the rules file and mixkvq_results_<run id>.tgz (paths relative to
 # the root, Slurm log included). Unpack on your own machine with:  tar xzf mixkvq_results_<run id>.tgz -C results/
@@ -30,8 +34,10 @@ TARGET="${TARGET:-unsloth/Llama-3.1-8B-Instruct}"
 JOBS="${JOBS:-real self}"
 RESUME="${RESUME:-0}"
 RESULTS_ROOT="${RESULTS_ROOT:-results/cluster}"
+ROWS="${ROWS:-study}"
+case "$ROWS" in study) rsuf="" ;; split) rsuf="-split" ;; *) echo "bad ROWS '$ROWS' (study or split)" >&2; exit 1 ;; esac
 slug=$(basename "$TARGET" | tr '[:upper:]' '[:lower:]')
-folder() { case "$1" in real) echo "$slug-real" ;; self) echo "$slug-self-T0.7" ;;
+folder() { case "$1" in real) echo "$slug-real$rsuf" ;; self) echo "$slug-self-T0.7$rsuf" ;;
            *) echo "bad JOBS entry '$1' (real or self)" >&2; exit 1 ;; esac; }
 
 if [ -z "${SLURM_JOB_ID:-}" ]; then
@@ -40,7 +46,7 @@ if [ -z "${SLURM_JOB_ID:-}" ]; then
     exit 1
   fi
   read -r -a specs <<< "$JOBS"
-  group="${RUN_ID:-$(date +%Y%m%d-%H%M%S)}"
+  group="${RUN_ID:-$(date +%Y%m%d-%H%M%S)$rsuf}"
   members=""
   for j in "${specs[@]}"; do
     folder "$j" > /dev/null
@@ -48,14 +54,14 @@ if [ -z "${SLURM_JOB_ID:-}" ]; then
     members="$members $rid=$(folder "$j")"
   done
   members="${RULES_JOBS:-${members# }}"
-  export TARGET RESUME RESULTS_ROOT
+  export TARGET RESUME RESULTS_ROOT ROWS
   echo ">> submitting ${#specs[@]} job(s), one A40 each:"
   for j in "${specs[@]}"; do
     if [ "${#specs[@]}" = 1 ] && [ -n "${RUN_ID:-}" ]; then rid="$RUN_ID"; else rid="$group-$j"; fi
     jid=$(JOB="$j" JOB_RUN_ID="$rid" RULES_JOBS="$members" RULES_GROUP="${RULES_GROUP:-$group}" \
-          sbatch --parsable --account="$ACCOUNT" --job-name="kv-mixkvq-$j" --export=ALL "$0" "$@")
-    echo "   $j -> job $jid, run id $rid, $RESULTS_ROOT/gate_mixkvq/$(folder "$j"), log kv-mixkvq-$j-$jid.log"
-    echo "      resume: ACCOUNT=$ACCOUNT RESUME=1 RUN_ID=$rid JOBS=\"$j\" RULES_JOBS=\"$members\"" \
+          sbatch --parsable --account="$ACCOUNT" --job-name="kv-mixkvq-$j$rsuf" --export=ALL "$0" "$@")
+    echo "   $j -> job $jid, run id $rid, $RESULTS_ROOT/gate_mixkvq/$(folder "$j"), log kv-mixkvq-$j$rsuf-$jid.log"
+    echo "      resume: ACCOUNT=$ACCOUNT ROWS=$ROWS RESUME=1 RUN_ID=$rid JOBS=\"$j\" RULES_JOBS=\"$members\"" \
          "RULES_GROUP=${RULES_GROUP:-$group} bash $0"
   done
   echo ">> rules over the jobs ($members): $RESULTS_ROOT/gate_mixkvq/rules_mixkvq_${RULES_GROUP:-$group}.md," \
@@ -76,7 +82,12 @@ smoke="$RESULTS_ROOT/gate_mixkvq_smoke/$name"
 mark="$RESULTS_ROOT/gate_mixkvq/.status-$JOB_RUN_ID"
 mkdir -p "$RESULTS_ROOT/gate_mixkvq"
 trap 'echo failed > "$mark.failed"' ERR
-src_args=(--target-source "$JOB")
+src_args=(--target-source "$JOB" --rows "$ROWS")
+if python -c "import pytest" 2>/dev/null; then
+  python -m pytest tests/test_mixbits.py -q   # includes the CUDA check against kvm.quant; set -e stops the job on failure
+else
+  echo ">> pytest not installed: skipping tests/test_mixbits.py (run_mixbits still checks every pause against run_gate's rows)"
+fi
 
 if [ "$RESUME" != 1 ]; then
   python -m experiments.gate.run_mixbits --target "$TARGET" "${src_args[@]}" --max-samples 1 --out-dir "$smoke"
@@ -105,7 +116,7 @@ rules_file="$RESULTS_ROOT/gate_mixkvq/rules_mixkvq_${RULES_GROUP:-$JOB_RUN_ID}.m
 
 logdir="gate_mixkvq/logs_$JOB_RUN_ID"
 mkdir -p "$RESULTS_ROOT/$logdir"
-cp "kv-mixkvq-$JOB-$SLURM_JOB_ID.log" "$RESULTS_ROOT/$logdir/" 2>/dev/null || true
+cp "kv-mixkvq-$JOB$rsuf-$SLURM_JOB_ID.log" "$RESULTS_ROOT/$logdir/" 2>/dev/null || true
 items=("gate_mixkvq/$name" "$logdir")
 [ -d "$smoke" ] && items+=("gate_mixkvq_smoke/$name")
 [ -e "$rules_file" ] && items+=("gate_mixkvq/$(basename "$rules_file")")

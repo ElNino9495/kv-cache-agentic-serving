@@ -77,8 +77,48 @@ TIMING = [
     "token is max(0, pause_work - pause). reload (host -> device) happens after the pause for every scheme and is "
     "shown separately.",
 ]
+R5_TEXT = [
+    "R5 (memory saving without any guessing): mixkvq_k2.3_vtool (row (a): MixKVQ keys at 2.3 average key bits + "
+    "per-token value bits from the tool-output queries' attention only, 1-bit floor, the same byte budget; the cache "
+    "stays exact during the pause and is compressed after the tool returns) is not worse than uniform_int3: the 95% CI "
+    "upper bound of mean dNLL(mixkvq_k2.3_vtool) - dNLL(uniform_int3) is below +0.01, AND its bytes are below "
+    "uniform_int3's on every pause. PASS = a memory saving without any guessing.",
+    "Judge R5 only on the rows named in it; do not substitute another row (mixkvq_k2.3_vtarget, mixkvq_k2.3_voracle "
+    "or mixkvq_k2.3_v2_exactpf) after the fact.",
+]
+R5_HOW = [
+    "The CI is a paired 95% bootstrap CI over pauses (plot_gate.paired_ci: 2000 resamples, seed 0); means are over "
+    "pauses; uniform_int3 is rerun in the same job, so the comparison is within one run.",
+    "The verdict is taken on the real-target job (the gate's recorded next agent messages, <= 256 tokens). The "
+    "self-target job (run 4's T=0.7 targets, <= 64 tokens) is tested the same way and reported for information only.",
+    "Rows are fixed in run_mixbits.py (--rows split) before the run. Rows (b) mixkvq_k2.3_vtarget, the combined "
+    "mixkvq_k2.3_voracle and mixkvq_k2.3_v2_exactpf are diagnostics and enter no rule.",
+]
+SPLIT_SETTINGS = [
+    "Row (a) mixkvq_k2.3_vtool: the cache stays exact (bf16, on the GPU) during the tool pause and is compressed after "
+    "the tool returns. The tool output is prefilled on the exact cache; the squared attention its queries give each "
+    "history token sets the value bits (Kush's allocator, 1-6 bits, 1-bit floor, 3-bit tag paid from the int2 value "
+    "budget); the history is then compressed (MixKVQ@2.3 keys, those value bits) and the reply runs on the compressed "
+    "history plus the tool output's exact KV. Nothing is offloaded during the pause, so this design frees no GPU "
+    "memory while the tool runs; the saving applies from the reply on.",
+    "Row (b) mixkvq_k2.3_vtarget: value bits from the target queries' attention (the future; offline only). The "
+    "combined row mixkvq_k2.3_voracle uses the sum of both, as in the first MixKVQ job. Both run in the old mode: the "
+    "tool output is prefilled on the compressed history, as in every other row.",
+    "mixkvq_k2.3_v2_exactpf (diagnostic): (a)'s mode with uniform int2 values, to separate the effect of prefilling "
+    "the tool output on the exact cache from the effect of the value bits.",
+    "Every pause checks that uniform maps through mixbits equal run_gate's uniform rows bit for bit on that pause's KV "
+    "(kvm.quant for 2 and 4 bits, fakequant for 3); the job stops otherwise.",
+]
+AFTER_TIMING = [
+    "after_tool = attention collection (the tool-output queries' attention over the history; row (a) only) + "
+    "allocation (MixKVQ key tiers, value error tables, value-bit search) + quantization (unfused quantize -> "
+    "dequantize of every layer's middle, writing the cache). All of it happens after the tool returns and before the "
+    "first reply token, so it is added latency in full. Plain PyTorch on one A40: upper bounds.",
+]
+AFTER_TOOL = ("mixkvq_k2.3_vtool", "mixkvq_k2.3_v2_exactpf")
 ORDER = ["uniform_bf16", "noise_ctrl", "uniform_int2", "uniform_int3", "uniform_int4", "mixkvq_k2.3", "mixkvq_k2.7",
-         "erronly_k2.3", "erronly_k2.7", "kushdp_k2.3", "kushdp_k2.7", "mixkvq_k2.3_vpast", "mixkvq_k2.3_voracle"]
+         "erronly_k2.3", "erronly_k2.7", "kushdp_k2.3", "kushdp_k2.7", "mixkvq_k2.3_vpast", "mixkvq_k2.3_vtool",
+         "mixkvq_k2.3_vtarget", "mixkvq_k2.3_voracle", "mixkvq_k2.3_v2_exactpf"]
 STEPS = ["past_attn_ms", "alloc_ms", "quant_ms", "offload_ms", "pause_work_ms", "reload_ms"]
 
 
@@ -142,7 +182,22 @@ def rule_parts(by: dict) -> list:
         out.append(("R4", bool(gap > thr), [
             f"mean dNLL vpast - voracle = {gap:+.4f}; 2 x s.d.(noise_ctrl) = {thr:.4f} -> gap larger: "
             f"{'yes (room for a guesser)' if gap > thr else 'no (stop guesser work)'}"]))
+    if need("mixkvq_k2.3_vtool", "uniform_int3"):
+        d = _paired(dn("mixkvq_k2.3_vtool"), dn("uniform_int3"))
+        bv, b3 = by["mixkvq_k2.3_vtool"].bytes, by["uniform_int3"].bytes
+        idx = bv.index.intersection(b3.index)
+        fewer = bool((bv.loc[idx] < b3.loc[idx]).all())
+        a = d[2] < 0.01
+        out.append(("R5", bool(a and fewer), [
+            f"mixkvq_k2.3_vtool - uniform_int3 = {_fmt(d)}: CI upper < +0.01 -> {'yes' if a else 'no'}",
+            f"bytes {by['mixkvq_k2.3_vtool'].bytes_frac.mean():.4f} vs {by['uniform_int3'].bytes_frac.mean():.4f} of "
+            f"bf16 (mean); fewer bytes on every pause -> {'yes' if fewer else 'no'}"]))
     return out
+
+
+def rule_texts(by: dict):
+    """(rules, how) for a job: R5 for the split row set, R1-R4 otherwise."""
+    return (R5_TEXT, R5_HOW) if "mixkvq_k2.3_vtool" in by else (RULES_TEXT, RULES_HOW)
 
 
 def quality_table(by: dict, noise_sd: float) -> list:
@@ -189,7 +244,7 @@ def timing_table(by: dict, all_pauses: np.ndarray) -> list:
               "| row | alloc fits | quant fits | offload fits | pause_work fits | pause_work vs all 719 | extra ms: "
               "mean / median / p90 / max |", "|---|---|---|---|---|---|---|"]
     ap = np.sort(all_pauses[~np.isnan(all_pauses)])
-    for r in [x for x in ORDER if x in by and x not in ("noise_ctrl",)]:
+    for r in [x for x in ORDER if x in by and x not in ("noise_ctrl",) + AFTER_TOOL]:
         g = by[r]
         pause_ms = g.pause_s * 1000
         cells = []
@@ -202,6 +257,18 @@ def timing_table(by: dict, all_pauses: np.ndarray) -> list:
         ex = (g.pause_work_ms - pause_ms).clip(lower=0).dropna()
         extra = "n/a" if ex.empty else f"{ex.mean():.0f} / {ex.median():.0f} / {ex.quantile(.9):.0f} / {ex.max():.0f}"
         lines.append(f"| {r} | " + " | ".join(cells) + f" | {share} | {extra} |")
+    after = [x for x in AFTER_TOOL if x in by]
+    if after:
+        lines += ["", "Rows compressed after the tool returns (no work inside the pause; all of it delays the first "
+                      "reply token), median / p90 / max over pauses (ms):", "",
+                  "| row | attention collection | allocation | quantization | extra time before the first reply token |",
+                  "|---|---|---|---|---|"]
+        for r in after:
+            g = by[r]
+            att = g.after_tool_ms - g.alloc_ms - g.quant_ms
+            f = lambda v: "n/a" if v.dropna().empty else f"{v.median():.0f} / {v.quantile(.9):.0f} / {v.max():.0f}"
+            lines.append(f"| {r} | {f(att) if r == 'mixkvq_k2.3_vtool' else 'none'} | {f(g.alloc_ms)} | "
+                         f"{f(g.quant_ms)} | {f(g.after_tool_ms)} |")
     return lines
 
 
@@ -215,8 +282,8 @@ def summarize(d: Path) -> str:
     lines = [f"# MixKVQ study: {d.name}", "",
              f"Model {s.model.iloc[0]}, {src} targets, {len(s)} pauses" + (f", run id {run_id}" if run_id else "")
              + f"; peak memory {s.peak_gib.max():.1f} GiB; {s.seconds.sum() / 60:.0f} min of pause processing.", "",
-             "## Pre-registered decision rules (verbatim)", ""] + [f"- {t}" for t in RULES_TEXT] + [""] + \
-            [f"- {t}" for t in RULES_HOW] + ["", f"### Verdicts from this job ({src} targets"
+             "## Pre-registered decision rules (verbatim)", ""] + [f"- {t}" for t in rule_texts(by)[0]] + [""] + \
+            [f"- {t}" for t in rule_texts(by)[1]] + ["", f"### Verdicts from this job ({src} targets"
                                               + ("" if src == "real" else "; for information only") + ")", ""]
     for rule, ok, det in rule_parts(by):
         lines.append(f"- **{rule}: {'PASS' if ok else 'FAIL'}**")
@@ -225,31 +292,38 @@ def summarize(d: Path) -> str:
     lines += ["", "## Quality", "",
               f"Controls: uniform_bf16 max |dNLL| {bf.delta_nll.abs().max():.2e} (must be 0); noise_ctrl mean "
               f"{noise.mean():+.4f}, s.d. {noise_sd:.4f} over pauses." if bf is not None else "", ""]
+    if "kvm_match" in s:
+        lines += [f"kvm.quant check: uniform maps through mixbits equal run_gate's uniform rows bit for bit on "
+                  f"{int(s.kvm_match.astype(str).eq('True').sum())}/{len(s)} pauses (every layer).", ""]
     lines += quality_table(by, noise_sd)
-    lines += ["", "## Timing (upper bounds)", ""] + [f"- {t}" for t in TIMING] + [""] + timing_table(by, allp)
+    split = "mixkvq_k2.3_vtool" in by
+    lines += ["", "## Timing (upper bounds)", ""] + [f"- {t}" for t in TIMING + (AFTER_TIMING if split else [])] + \
+             [""] + timing_table(by, allp)
     lines += ["", "## Recorded tool pauses", ""] + [f"- {t}" for t in PAUSES]
     if len(allp):
         lines.append(f"- All recorded: {pause_stats(allp)}.")
     lines.append(f"- This job's pauses: {pause_stats(s.pause_s.to_numpy())}.")
-    lines += ["", "## Settings", ""] + [f"- {t}" for t in SETTINGS] + [""]
+    lines += ["", "## Settings", ""] + [f"- {t}" for t in (SPLIT_SETTINGS if split else []) + SETTINGS] + [""]
     text = "\n".join(lines)
     (d / "summary.md").write_text(text)
     return text
 
 
 def rules_report(dirs, out: Path) -> str:
-    got, used = {}, []
+    got, used, texts = {}, [], None
     for d in dirs:
         m, s, by = load(d)
         src = s.target_source.iloc[0] if "target_source" in s else "real"
         run_id = (d / "run_id.txt").read_text().strip() if (d / "run_id.txt").exists() else ""
         used.append(f"- {d.name}: {src} targets, {len(s)} pauses" + (f", run id {run_id}" if run_id else ""))
+        texts = texts or rule_texts(by)
         for rule, ok, det in rule_parts(by):
             got.setdefault(rule, {})[src] = (ok, det, d.name)
+    rules_t, how_t = texts
     lines = ["# MixKVQ study: pre-registered decision rules", "", "## Rules (verbatim)", ""] + \
-            [f"- {t}" for t in RULES_TEXT] + ["", "## How they are tested", ""] + [f"- {t}" for t in RULES_HOW] + \
+            [f"- {t}" for t in rules_t] + ["", "## How they are tested", ""] + [f"- {t}" for t in how_t] + \
             ["", "## Jobs", ""] + used + ["", "## Verdicts", ""]
-    for rule in ("R1", "R2", "R3", "R4"):
+    for rule in (("R5",) if rules_t is R5_TEXT else ("R1", "R2", "R3", "R4")):
         g = got.get(rule, {})
         verdict = ("PASS" if g["real"][0] else "FAIL") if "real" in g else "PENDING (real-target job)"
         lines.append(f"- **{rule}: {verdict}**")
@@ -262,21 +336,23 @@ def rules_report(dirs, out: Path) -> str:
     return text + f"wrote {out}"
 
 
-def write_rules(out: Path) -> str:
+def write_rules(out: Path, split: bool = False) -> str:
     """RULES.md before any run: the rules verbatim, how they are tested, settings, and where the pauses come from."""
     from experiments.gate.run_mixbits import recorded_pauses
     from experiments.gate import data
     rec = recorded_pauses(data.INSTANCES)
     gate = pd.read_csv(ROOT / "results" / "gate" / "samples.csv")
     gp = np.array([rec[(r.instance_id, int(r.turn))] for r in gate.itertuples()])
-    lines = ["# MixKVQ study: rules fixed before the run", "",
+    lines = ["# MixKVQ study" + (" (split job, R5)" if split else "") + ": rules fixed before the run", "",
              "Written by `python -m experiments.gate.summarize_mixbits --write-rules` before any GPU job; every "
              "summary.md repeats these rules verbatim with its verdicts.", "", "## Rules (verbatim)", ""] + \
-            [f"- {t}" for t in RULES_TEXT] + ["", "## How they are tested", ""] + [f"- {t}" for t in RULES_HOW] + \
-            ["", "## Timing claims", ""] + [f"- {t}" for t in TIMING] + ["", "## Recorded tool pauses", ""] + \
+            [f"- {t}" for t in (R5_TEXT if split else RULES_TEXT)] + ["", "## How they are tested", ""] + \
+            [f"- {t}" for t in (R5_HOW if split else RULES_HOW)] + \
+            ["", "## Timing claims", ""] + [f"- {t}" for t in TIMING + (AFTER_TIMING if split else [])] + \
+            ["", "## Recorded tool pauses", ""] + \
             [f"- {t}" for t in PAUSES] + [f"- All recorded: {pause_stats(np.array(list(rec.values())))}.",
                                           f"- The gate's 31 pauses: {pause_stats(gp)}.", "",
-                                          "## Settings", ""] + [f"- {t}" for t in SETTINGS] + [""]
+                                          "## Settings", ""] + [f"- {t}" for t in (SPLIT_SETTINGS if split else []) + SETTINGS] + [""]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines))
     return "\n".join(lines) + f"\nwrote {out}"
@@ -287,10 +363,12 @@ def main():
     p.add_argument("--dir", default=None)
     p.add_argument("--rules", nargs="+", default=None, metavar="DIR")
     p.add_argument("--rules-out", default=None)
-    p.add_argument("--write-rules", action="store_true")
+    p.add_argument("--write-rules", nargs="?", const="study", choices=["study", "split"],
+                   help="write RULES.md (study) or RULES_R5.md (split) before running")
     args = p.parse_args()
     if args.write_rules:
-        print(write_rules(OUT_ROOT / "RULES.md"))
+        split = args.write_rules == "split"
+        print(write_rules(OUT_ROOT / ("RULES_R5.md" if split else "RULES.md"), split))
     elif args.rules:
         dirs = [Path(x) for x in args.rules]
         print(rules_report(dirs, Path(args.rules_out) if args.rules_out else dirs[0].parent / "rules_mixkvq.md"))

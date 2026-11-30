@@ -24,6 +24,21 @@ Rows (fixed before the run; mixbits.py has the exact algorithms):
                          3-bit tag paid from the int2 value budget)
   mixkvq_k2.3_voracle    the same with the oracle attention (bits from the real future; offline only)
 
+Row set "split" (--rows split; R5): uniform rows + mixkvq_k2.3 rerun in the same job, and the best-case value bits
+split by the source of the attention (MixKVQ@2.3 keys, 1-6 value bits, 1-bit floor, same byte budget):
+  mixkvq_k2.3_vtool      (a) bits from the tool-output queries' attention only. The cache stays EXACT during the
+                         pause; the tool output is prefilled on it, its queries' attention picks the value bits, then
+                         the history is compressed and the reply runs on compressed history + the exact tool-output
+                         KV. Timed as after_tool_ms = attention collection + allocation + quantization (delays the
+                         first reply token; nothing is offloaded during the pause).
+  mixkvq_k2.3_vtarget    (b) bits from the target queries only (the future; offline only), old mode
+  mixkvq_k2.3_voracle    (a) + (b) attention combined, old mode (as in the first job)
+  mixkvq_k2.3_v2_exactpf diagnostic, in no rule: (a)'s mode with uniform int2 values, to separate the effect of the
+                         exact tool-output prefill from the effect of the value bits
+"Old mode" = the tool output is prefilled on the compressed history, as in every other row.
+Every pause first checks that uniform maps through mixbits equal run_gate's uniform rows bit for bit on that
+pause's KV (kvm.quant for 2/4 bits, fakequant for 3) and stops the job otherwise.
+
 Timing (per pause, per row; CUDA only, plain PyTorch, no packed formats or custom kernels, so upper bounds):
   past_attn_ms   past attention from the last W queries (vpast rows only)
   alloc_ms       the row's bit allocation (tier search / dynamic programme / value bisection, incl. error tables)
@@ -65,9 +80,17 @@ from kvm.quant import KEY_REDUCE_DIM, VALUE_REDUCE_DIM, quantize
 ROOT = Path(__file__).resolve().parents[2]
 SELF_TARGETS = ROOT / "results" / "gate_fetch" / "llama-3.1-8b-instruct-base1-pf128-self-T0.7" / "self_targets.jsonl"
 KEY_BITS = (2.3, 2.7)
-ROWS = (["uniform_bf16", "noise_ctrl", "uniform_int2", "uniform_int3", "uniform_int4"]
-        + [f"{a}_k{b}" for a in ("mixkvq", "erronly", "kushdp") for b in KEY_BITS]
-        + ["mixkvq_k2.3_vpast", "mixkvq_k2.3_voracle"])
+UNIFORM = ["uniform_bf16", "noise_ctrl", "uniform_int2", "uniform_int3", "uniform_int4"]
+ROW_SETS = {
+    # first MixKVQ job (R1-R4)
+    "study": (UNIFORM + [f"{a}_k{b}" for a in ("mixkvq", "erronly", "kushdp") for b in KEY_BITS]
+              + ["mixkvq_k2.3_vpast", "mixkvq_k2.3_voracle"]),
+    # split job (R5): the best-case value bits split by the source of the attention
+    "split": UNIFORM + ["mixkvq_k2.3", "mixkvq_k2.3_vtool", "mixkvq_k2.3_vtarget", "mixkvq_k2.3_voracle",
+                        "mixkvq_k2.3_v2_exactpf"],
+}
+# rows compressed after the tool output is prefilled on the exact cache (the cache stays exact during the pause)
+AFTER_TOOL = ("mixkvq_k2.3_vtool", "mixkvq_k2.3_v2_exactpf")
 CHUNK = 2048            # prefill chunk (sdpa), as run_gate
 EAGER_CHUNK = 256       # noise_ctrl prefill chunk (eager materialises attention)
 MOVE_CHUNK = 256 << 20  # bytes per copy in the offload / reload timing
@@ -268,13 +291,16 @@ def run_pause(model, s, args, dev, mover_host):
     cfg = model.config
     L, hq, kvh = cfg.num_hidden_layers, cfg.num_attention_heads, cfg.num_key_value_heads
     d = getattr(cfg, "head_dim", None) or cfg.hidden_size // hq
+    ROWS = ROW_SETS[args.rows]
     hist = torch.tensor([s["hist_ids"]], device=dev)
     fresh = torch.tensor([s["fresh_ids"]], device=dev)
     tgt = torch.tensor([s["target_ids"]], device=dev)
     P, F, T = hist.shape[1], fresh.shape[1], tgt.shape[1]
     lo, hi = mb.middle(P, recent=args.recent)
     n_mid = hi - lo
-    W = min(args.past_window, P)
+    need_past = "mixkvq_k2.3_vpast" in ROWS
+    need_kush = any(r.startswith("kushdp") for r in ROWS)
+    W = min(args.past_window, P) if need_past else 0
     info = {}
 
     # 1. history prefill with query capture
@@ -286,22 +312,41 @@ def run_pause(model, s, args, dev, mover_host):
     I = cap.absq / max(cap.count, 1)
     q2 = cap.q2
 
-    # 2. past attention (timed)
-    pos_w = torch.arange(P - W, P, device=dev)
-    cnt = mb.window_counts(P, W, device=dev)
+    # uniform maps through mixbits must equal run_gate's uniform rows (kvm.quant / fakequant) on this pause's KV
+    for i in range(L):
+        ok = mb.matches_gate(K16[i][0], V16[i][0], lo, hi)
+        if not all(ok.values()):
+            raise SystemExit(f"{s['instance_id']} t{s['turn']} layer {i}: uniform maps differ from run_gate's rows "
+                             f"{ok}; mixbits no longer matches kvm.quant / fakequant")
+    info["kvm_match"] = True
 
-    def past_fn():
-        return torch.stack([mb.sq_attention(cap.queries(i), K16[i][0], pos_w, P) / cnt for i in range(L)])
-    past, info["past_attn_ms"] = timed(dev, past_fn)
+    # 2. past attention (timed; study rows only)
+    past = None
+    info["past_attn_ms"] = float("nan")
+    if need_past:
+        pos_w = torch.arange(P - W, P, device=dev)
+        cnt = mb.window_counts(P, W, device=dev)
+
+        def past_fn():
+            return torch.stack([mb.sq_attention(cap.queries(i), K16[i][0], pos_w, P) / cnt for i in range(L)])
+        past, info["past_attn_ms"] = timed(dev, past_fn)
     del cap
 
-    # 3. bf16 reference + oracle
+    # 3. bf16 reference (tool output prefilled on the exact cache) + its queries' attention, split by source
     with QCapture(model, start=P, keep_from=P, stats=False) as capo:
         ref_lp, ref_cache = turn(model, make_cache((K16[i], V16[i]) for i in range(L)), fresh, tgt)
-    pos_ft = torch.arange(P, P + F + T, device=dev)
-    oracle = torch.stack([mb.sq_attention(capo.queries(i), ref_cache.layers[i].keys[0], pos_ft, P)
-                          for i in range(L)])
-    del ref_cache, capo
+    Qo = [capo.queries(i) for i in range(L)]
+    refK = [ref_cache.layers[i].keys[0] for i in range(L)]
+    pos_tool = torch.arange(P, P + F, device=dev)
+    pos_tgt = torch.arange(P + F, P + F + T, device=dev)
+    tool_att, info["tool_attn_ms"] = timed(dev, lambda: torch.stack(
+        [mb.sq_attention(Qo[i][:, :F], refK[i], pos_tool, P) for i in range(L)]))
+    tgt_att = torch.stack([mb.sq_attention(Qo[i][:, F:], refK[i], pos_tgt, P) for i in range(L)])
+    oracle = tool_att + tgt_att
+    # tool-output KV from the exact prefill (rows compressed after the tool returns keep it)
+    toolkv = ([(ref_cache.layers[i].keys[:, :, P:P + F].clone(), ref_cache.layers[i].values[:, :, P:P + F].clone())
+               for i in range(L)] if any(r in AFTER_TOOL for r in ROWS) else None)
+    del ref_cache, capo, Qo, refK
     tgt_ids = tgt[0, :, None]
     ref_nll = -ref_lp.gather(1, tgt_ids).squeeze(1)
     ref_top = ref_lp.argmax(-1)
@@ -325,21 +370,29 @@ def run_pause(model, s, args, dev, mover_host):
         alloc_ms[f"mixkvq_k{b}"] = s_ms + ms
         (tiers[f"erronly_k{b}"], kbits_got[f"erronly_k{b}"]), ms = timed(dev, lambda: mb.mixkvq_tiers(None, S, tok, b))
         alloc_ms[f"erronly_k{b}"] = s_ms + ms
-    kerr, kerr_ms = timed(dev, lambda: torch.stack([mb.key_error_table(kmid[i]) for i in range(L)]))
     kush = {}
-    for b in KEY_BITS:
-        kush[b], ms = timed(dev, lambda: mb.kush_allocate(kerr, q2, b))
-        alloc_ms[f"kushdp_k{b}"] = kerr_ms + ms
-        kbits_got[f"kushdp_k{b}"] = kush[b].float().mean().item()
-    del kerr
+    info["kerr_ms"] = float("nan")
+    if need_kush:
+        kerr, info["kerr_ms"] = timed(dev, lambda: torch.stack([mb.key_error_table(kmid[i]) for i in range(L)]))
+        for b in KEY_BITS:
+            kush[b], ms = timed(dev, lambda: mb.kush_allocate(kerr, q2, b))
+            alloc_ms[f"kushdp_k{b}"] = info["kerr_ms"] + ms
+            kbits_got[f"kushdp_k{b}"] = kush[b].float().mean().item()
+        del kerr
     verr, verr_ms = timed(dev, lambda: [mb.value_error_table(vmid[i]) for i in range(L)])
+    weights = {"mixkvq_k2.3_vpast": past, "mixkvq_k2.3_voracle": oracle, "mixkvq_k2.3_vtool": tool_att,
+               "mixkvq_k2.3_vtarget": tgt_att}
     vbits = {}
-    for name, wsrc in (("mixkvq_k2.3_vpast", past), ("mixkvq_k2.3_voracle", oracle)):
+    for name, wsrc in weights.items():
+        if name not in ROWS:
+            continue
         vbits[name], ms = timed(dev, lambda: [mb.allocate_values(verr[i], wsrc[i][:, lo:hi], 2.0, d) for i in range(L)])
         alloc_ms[name] = alloc_ms["mixkvq_k2.3"] + verr_ms + ms
+    for name in [r for r in ROWS if r.startswith("mixkvq_k2.3_")]:
         tiers[name], kbits_got[name] = tiers["mixkvq_k2.3"], kbits_got["mixkvq_k2.3"]
+        alloc_ms.setdefault(name, alloc_ms["mixkvq_k2.3"])
     del verr
-    info.update(s_ms=s_ms, kerr_ms=kerr_ms, verr_ms=verr_ms)
+    info.update(s_ms=s_ms, verr_ms=verr_ms)
 
     # per-row maps and bytes
     nb = n_mid // mb.BLOCK
@@ -364,7 +417,8 @@ def run_pause(model, s, args, dev, mover_host):
     base = {"instance_id": s["instance_id"], "turn": s["turn"], "hist_len": P, "fresh_len": F, "target_len": T,
             "n_mid": n_mid, "pause_s": s["pause_s"], "target_source": args.target_source}
     for row in ROWS:
-        r = {**base, "row": row, "past_attn_ms": 0.0, "alloc_ms": 0.0, "pack_int2_ms": float("nan")}
+        r = {**base, "row": row, "past_attn_ms": 0.0, "alloc_ms": 0.0, "pack_int2_ms": float("nan"),
+             "after_tool_ms": float("nan"), "mode": "after_tool" if row in AFTER_TOOL else "pause"}
         if row in ("uniform_bf16", "noise_ctrl"):
             if row == "noise_ctrl":
                 model.set_attn_implementation("eager")
@@ -374,10 +428,21 @@ def run_pause(model, s, args, dev, mover_host):
             nbytes, kbits, vb = bf16_total, 16.0, 16.0
         else:
             kfn, vfn, map_b, tagged = maps(row)
-            cache, ms = timed(dev, lambda: make_cache(
-                tuple(t[None] for t in mb.compress_layer(K16[i][0], V16[i][0], lo, hi, kfn(i), vfn(i)))
-                for i in range(L)))
-            lp, _ = turn(model, cache, fresh, tgt)
+            if row in AFTER_TOOL:
+                # the cache stayed exact during the pause; the tool output was prefilled on it (the reference prefill),
+                # then the history is compressed and the target runs on compressed history + exact tool-output KV
+                cache, ms = timed(dev, lambda: make_cache(
+                    tuple(torch.cat([t[None], tk], dim=2)
+                          for t, tk in zip(mb.compress_layer(K16[i][0], V16[i][0], lo, hi, kfn(i), vfn(i)), toolkv[i]))
+                    for i in range(L)))
+                out = model(input_ids=tgt, past_key_values=cache, use_cache=True)
+                lp = torch.cat([ref_lp[:1], torch.log_softmax(out.logits[0, :-1].float(), dim=-1)])
+                del out
+            else:
+                cache, ms = timed(dev, lambda: make_cache(
+                    tuple(t[None] for t in mb.compress_layer(K16[i][0], V16[i][0], lo, hi, kfn(i), vfn(i)))
+                    for i in range(L)))
+                lp, _ = turn(model, cache, fresh, tgt)
             nbytes, kb_sum, vb_sum = pins, 0, 0
             for i in range(L):
                 kmap, vmap = kfn(i), vfn(i)
@@ -387,7 +452,7 @@ def run_pause(model, s, args, dev, mover_host):
                 vb_sum += float(vmap.float().mean())
             kbits, vb = kb_sum / L, vb_sum / L
             r["alloc_ms"] = alloc_ms.get(row, 0.0)
-            if row in vbits and row.endswith("vpast"):
+            if row == "mixkvq_k2.3_vpast":
                 r["past_attn_ms"] = info["past_attn_ms"]
             if row == "uniform_int2" and torch.device(dev).type == "cuda":
                 def pack():
@@ -399,17 +464,22 @@ def run_pause(model, s, args, dev, mover_host):
         del cache
         r.update(score(lp))
         del lp
-        compressed = nbytes - (pins if row not in ("uniform_bf16", "noise_ctrl") else 0)
         r.update(bytes=nbytes, bytes_frac=nbytes / bf16_total, key_bits=kbits, value_bits=vb,
-                 key_bits_target=kbits_got.get(row, float("nan")), quant_ms=ms,
-                 offload_ms=mover_host.offload(compressed) if mover_host else float("nan"),
-                 reload_ms=mover_host.reload(compressed) if mover_host else float("nan"))
-        if row == "mixkvq_k2.3_voracle":
-            r["past_attn_ms"] = float("nan")   # oracle weights: not realizable, not timed
-        r["pause_work_ms"] = r["past_attn_ms"] + r["alloc_ms"] + r["quant_ms"] + r["offload_ms"]
+                 key_bits_target=kbits_got.get(row, float("nan")), quant_ms=ms)
+        if row in AFTER_TOOL:
+            # no offload: the cache stays on the GPU during the pause; this work delays the first reply token
+            r.update(offload_ms=float("nan"), reload_ms=float("nan"), pause_work_ms=float("nan"))
+            r["after_tool_ms"] = (info["tool_attn_ms"] if row == "mixkvq_k2.3_vtool" else 0.0) + r["alloc_ms"] + ms
+        else:
+            compressed = nbytes - (pins if row not in ("uniform_bf16", "noise_ctrl") else 0)
+            r.update(offload_ms=mover_host.offload(compressed) if mover_host else float("nan"),
+                     reload_ms=mover_host.reload(compressed) if mover_host else float("nan"))
+            if row in ("mixkvq_k2.3_voracle", "mixkvq_k2.3_vtarget"):
+                r["past_attn_ms"] = float("nan")   # future attention: not realizable, not timed
+            r["pause_work_ms"] = r["past_attn_ms"] + r["alloc_ms"] + r["quant_ms"] + r["offload_ms"]
         rows.append(r)
     info.update(ref_nll=ref_nll.mean().item(), hist_len=P, fresh_len=F, target_len=T, n_mid=n_mid, W=W)
-    del K16, V16, kmid, vmid
+    del K16, V16, kmid, vmid, toolkv
     return rows, info
 
 
@@ -421,6 +491,8 @@ def main():
     p.add_argument("--max-target-tokens", type=int, default=256)
     p.add_argument("--target-source", choices=["real", "self"], default="real")
     p.add_argument("--self-targets", default=str(SELF_TARGETS), help="self_targets.jsonl (run 4, T=0.7)")
+    p.add_argument("--rows", choices=sorted(ROW_SETS), default="study",
+                   help="study: the first MixKVQ job (R1-R4); split: best-case value bits split by source (R5)")
     p.add_argument("--past-window", type=int, default=4096, help="history queries used for past attention")
     p.add_argument("--recent", type=int, default=64)
     p.add_argument("--max-samples", type=int, default=0)
@@ -432,7 +504,8 @@ def main():
     args = p.parse_args()
 
     tag = "real" if args.target_source == "real" else "self-T0.7"
-    out_dir = Path(args.out_dir or ROOT / "results" / "gate_mixkvq" / f"{model_slug(args.target)}-{tag}")
+    suffix = "" if args.rows == "study" else f"-{args.rows}"
+    out_dir = Path(args.out_dir or ROOT / "results" / "gate_mixkvq" / f"{model_slug(args.target)}-{tag}{suffix}")
     tok = AutoTokenizer.from_pretrained(args.target)
     pauses = read_pauses(Path(args.samples_from))
     instances = [i for i in args.instances if i in pauses]
@@ -454,12 +527,15 @@ def main():
         hq, kvh = cfg.num_attention_heads, cfg.num_key_value_heads
         d = getattr(cfg, "head_dim", None) or cfg.hidden_size // hq
         est = [(estimate_peak(n_params, cfg.num_hidden_layers, hq, kvh, d, cfg.vocab_size, len(s["hist_ids"]),
-                              len(s["fresh_ids"]), len(s["target_ids"]), args.past_window), s) for s in samples]
+                              len(s["fresh_ids"]), len(s["target_ids"]),
+                              args.past_window if "mixkvq_k2.3_vpast" in ROW_SETS[args.rows] else 0), s)
+               for s in samples]
         for e, s in est:
             print(f"{s['instance_id']} t{s['turn']}: history {len(s['hist_ids'])}, tool output {len(s['fresh_ids'])}, "
                   f"target {len(s['target_ids'])} -> {e / 2 ** 30:.1f} GiB")
         e, s = max(est, key=lambda x: x[0])
-        print(f"max estimated peak {e / 2 ** 30:.1f} GiB ({s['instance_id']} t{s['turn']}); A40 usable ~44.3 GiB")
+        print(f"max estimated peak {e / 2 ** 30:.1f} GiB ({s['instance_id']} t{s['turn']}); A40 usable ~44.3 GiB "
+              f"(the first MixKVQ job measured 32.5 GiB at sympy t72 against 28.7 estimated: add ~4 GiB)")
         return
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -520,12 +596,14 @@ def main():
                                 "peak_gib": peak, "seconds": time.time() - t0, **info}])
         by = {r["row"]: r for r in rows}
         print(f"  ref NLL {info['ref_nll']:.3f}; " + " | ".join(
-            f"{k} {by[k]['delta_nll']:+.4f} @ {by[k]['bytes_frac']:.3f}" for k in
-            ("uniform_int2", "uniform_int3", "mixkvq_k2.3", "mixkvq_k2.7", "kushdp_k2.3", "mixkvq_k2.3_vpast")), flush=True)
+            f"{k} {by[k]['delta_nll']:+.4f} @ {by[k]['bytes_frac']:.3f}" for k in by
+            if k not in ("uniform_bf16", "noise_ctrl")), flush=True)
+        extra = (f"; after-tool work vtool {by['mixkvq_k2.3_vtool']['after_tool_ms']:.0f} ms"
+                 if "mixkvq_k2.3_vtool" in by else "")
         print(f"  noise_ctrl {by['noise_ctrl']['delta_nll']:+.4f}, bf16 control {by['uniform_bf16']['delta_nll']:+.4f}; "
-              f"pause work mixkvq_k2.3 {by['mixkvq_k2.3']['pause_work_ms']:.0f} ms, vpast "
-              f"{by['mixkvq_k2.3_vpast']['pause_work_ms']:.0f} ms vs recorded pause {s['pause_s'] * 1000:.0f} ms; "
-              f"peak {peak:.1f} GiB; {time.time() - t0:.0f} s", flush=True)
+              f"pause work mixkvq_k2.3 {by['mixkvq_k2.3']['pause_work_ms']:.0f} ms vs recorded pause "
+              f"{s['pause_s'] * 1000:.0f} ms{extra}; kvm.quant match {info['kvm_match']}; peak {peak:.1f} GiB; "
+              f"{time.time() - t0:.0f} s", flush=True)
 
 
 if __name__ == "__main__":
