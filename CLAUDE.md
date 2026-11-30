@@ -223,6 +223,16 @@ RULES_JOBS = the four finished jobs, so it writes `rules_run5_20261122-122404.md
     token 1435 / 3359 / 12800 ms (median / p90 / max); shorter than the recorded pause on 4/31.
   - Conclusion: no MixKVQ-style row buildable without the reply beats uniform int3 at ~20% fewer bytes; only rows
     using the reply's attention tie it.
+- Guess job (final experiment; code ready, not run; `run_mixbits --rows guess`, `ROWS=guess`; rules R6-R8 fixed in
+  `kv_manager/results/gate_mixkvq/RULES_R6.md` before running): Kush's guesser ported to the 8B, which guesses for itself
+  during the pause on the exact cache (4 x 32 tokens, top-p 0.95, 2 from the tool header, 2 from the assistant header;
+  one at a time on the shared history; squared attention from captured queries, checked against an eager replay in
+  `tests/test_guesser.py`). Rows (MixKVQ@2.3 keys, 1-bit floor, same budget, all rerun): uniform, mixkvq_k2.3, vpast,
+  vguess, vpastguess (Kush's final method, share(past) + share(guess)), vpastguess_s1 (seed 1, diagnostic), voracle.
+  R6: vpastguess - mixkvq_k2.3 CI upper < 0. R7: vpastguess - int3 CI upper < +0.01 with fewer bytes on every pause.
+  R8: vpastguess - (mixkvq_k2.3 + voracle)/2 CI upper < 0 (closes at least half the gap). Bit agreement with voracle
+  (floor and no floor) in samples.csv; guess texts in guesses.jsonl. Kush's 52-56% vs 30-37% agreement is the no-floor
+  table; with the floor it was 16% vs 13% (2-bit). Estimated peak 28.7 GiB (+4-5 GiB measured before).
 
 ## GPU situation
 
