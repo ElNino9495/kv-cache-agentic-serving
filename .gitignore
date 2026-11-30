@@ -21,3 +21,4 @@ __pycache__/
 /kv_manager/results/cluster/
 /kv_manager/kv-fetch-*.log
 /kv_manager/kv-gate-*.log
+/kv_manager/kv-mixkvq-*.log
