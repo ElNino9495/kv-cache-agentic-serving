@@ -1,0 +1,15 @@
+avg_bits,source,tokens with the same bits as best case (%),average bits off
+2,values by guesser,55.548427134752274,0.8318039381504059
+2,"values by guesser, at least 1 bit",16.222645342350006,1.1351261109113693
+2,values by past + guesser,41.351456463336945,1.1722418880462646
+2,"values by past + guesser, at least 1 bit",13.165351178497076,1.391340206861496
+2,values by past attention,36.90109634399414,1.3506034976243972
+2,"values by past attention, at least 1 bit",13.0829546302557,1.4757006603479386
+2,values by size (no attention),24.77597101032734,1.547182914018631
+3,values by guesser,51.38260069489479,0.7802538476884365
+3,"values by guesser, at least 1 bit",39.908581748604774,0.9001991215348244
+3,values by past + guesser,33.62618188560009,1.1406228017807007
+3,"values by past + guesser, at least 1 bit",28.59642204642296,1.1450951364636421
+3,values by past attention,29.5219639018178,1.2910339033603668
+3,"values by past attention, at least 1 bit",26.17695615440607,1.2585027313232422
+3,values by size (no attention),26.265692941844463,1.366368940472603

@@ -1,0 +1,25 @@
+{
+  "instance": "django__django-11265",
+  "model": "unsloth/Llama-3.2-1B-Instruct",
+  "gpu": "NVIDIA L4",
+  "n_turns": 8,
+  "max_tool_tokens": 300,
+  "max_reply_tokens": 96,
+  "bits": [
+    8,
+    4,
+    3,
+    2
+  ],
+  "rough_bits": 2,
+  "k_fetch": 128,
+  "k_prefill": 128,
+  "n_guess": 4,
+  "guess_len": 10,
+  "g_prefetch": 256,
+  "unused_turns": 3,
+  "rough_stays_on_gpu": true,
+  "model_ms_per_word": 25.761839000011832,
+  "block_ms_per_MB": 0.08550402066920698,
+  "fetch_ms_per_token": 0.017257397570953945
+}
