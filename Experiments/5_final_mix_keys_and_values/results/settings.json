@@ -1,0 +1,44 @@
+{
+  "instances_done": [
+    "django__django-11265",
+    "sphinx-doc__sphinx-8548",
+    "sympy__sympy-12419",
+    "scikit-learn__scikit-learn-11310",
+    "pytest-dev__pytest-5787",
+    "pydata__xarray-4687",
+    "psf__requests-2931",
+    "pallets__flask-5014",
+    "mwaskom__seaborn-3069",
+    "astropy__astropy-13398"
+  ],
+  "instances_skipped": {},
+  "model": "unsloth/Llama-3.2-1B-Instruct",
+  "gpu": "Tesla T4",
+  "n_turns": 20,
+  "max_tool_tokens": 300,
+  "max_reply_tokens": 128,
+  "bits_plain": [
+    4,
+    3,
+    2
+  ],
+  "bits_smart": [
+    3,
+    2
+  ],
+  "min_bits": 0,
+  "max_bits": 6,
+  "max_vbits": 6,
+  "safe_min_vbits": 1,
+  "tag_bits": 3,
+  "weight_floor": 0.001,
+  "sinks": 4,
+  "recent": 64,
+  "group": 32,
+  "n_guess": 4,
+  "guess_len": 32,
+  "past_turns": null,
+  "past_normalize": true,
+  "ranges_redraw": "instance",
+  "seed": 0
+}
