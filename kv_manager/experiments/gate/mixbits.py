@@ -77,9 +77,14 @@ def tier_tokens(n: int, tier: int = TIER_BLOCK) -> torch.Tensor:
 
 
 # ---------------------------------------------------------------- quantizers
-def fake_quant_bits(x: torch.Tensor, bits: torch.Tensor, reduce_dim: int) -> torch.Tensor:
+def fake_quant_bits(x: torch.Tensor, bits: torch.Tensor, reduce_dim: int, recip: bool | None = None) -> torch.Tensor:
     """fakequant.fake_quant with a bit width per reduction group (`bits` broadcasts to the min/max shape).
-    16 = unchanged, 0 = midpoint, 1 = SpeCache's quantizer, >= 2 = KIVI min/max. Returns float32."""
+    16 = unchanged, 0 = midpoint, 1 = SpeCache's quantizer, >= 2 = KIVI min/max. Returns float32.
+
+    The scale is (max - min) / levels. kvm.quant and fakequant divide by a Python int, which CUDA computes as a
+    multiplication by the reciprocal (rounded to float32) and the CPU as a true division; the two can give fp16
+    scales 1 ulp apart. To match them bit for bit on either device, `recip` (default: x is on CUDA) multiplies by
+    1 / levels instead of dividing."""
     xf = x.float()
     mn = xf.amin(dim=reduce_dim, keepdim=True)
     mx = xf.amax(dim=reduce_dim, keepdim=True)
@@ -87,7 +92,9 @@ def fake_quant_bits(x: torch.Tensor, bits: torch.Tensor, reduce_dim: int) -> tor
     one = b == 1
     lv = torch.where(one, torch.ones_like(b), (torch.exp2(b.clamp(max=15)) - 1).clamp(min=1))
     rng = mx - mn
-    scale = torch.where(one, rng / 2, rng / lv).clamp(min=1e-5).half().float()
+    recip = xf.is_cuda if recip is None else recip
+    div = rng * (1.0 / lv) if recip else rng / lv
+    scale = torch.where(one, rng / 2, div).clamp(min=1e-5).half().float()
     zero = torch.where(one, (3 * mn + mx) / 4, mn).half().float()
     q = torch.minimum(((xf - zero) / scale).round().clamp(min=0), lv)
     out = q * scale + zero
@@ -107,6 +114,29 @@ def quant_keys(k: torch.Tensor, bits_blk: torch.Tensor, block: int = BLOCK) -> t
 def quant_values(v: torch.Tensor, bits_tok: torch.Tensor) -> torch.Tensor:
     """v: (kvh, n, d); bits_tok: (kvh, n). Per-token groups over head_dim. Returns v's dtype."""
     return fake_quant_bits(v, bits_tok[..., None], reduce_dim=-1).to(v.dtype)
+
+
+def gate_uniform_layer(k, v, bits: int, lo: int, hi: int):
+    """run_gate's uniform row for one layer (kvm.quant for 2/4 bits, fakequant otherwise): roundtrip every full
+    16-token block, keep tokens outside [lo, hi) unchanged. The reference compress_layer must match."""
+    from experiments.gate.fakequant import roundtrip
+    mask = torch.zeros(k.shape[-2], dtype=torch.bool, device=k.device)
+    mask[lo:hi] = True
+    m = mask[None, :, None]
+    return (torch.where(m, roundtrip(k, bits, BLOCK, "key"), k), torch.where(m, roundtrip(v, bits, BLOCK, "value"), v))
+
+
+def matches_gate(k, v, lo, hi, bits=(2, 3, 4)) -> dict:
+    """{bits: True if compress_layer with a uniform map equals run_gate's uniform row bit for bit} for one layer."""
+    n = hi - lo
+    out = {}
+    for b in bits:
+        kb = torch.full((k.shape[0], n // BLOCK, k.shape[-1]), b, device=k.device)
+        vb = torch.full((k.shape[0], n), b, device=k.device)
+        k1, v1 = compress_layer(k, v, lo, hi, kb, vb)
+        k2, v2 = gate_uniform_layer(k, v, b, lo, hi)
+        out[b] = bool(torch.equal(k1, k2) and torch.equal(v1, v2))
+    return out
 
 
 def compress_layer(k, v, lo, hi, kbits_blk, vbits_tok):
