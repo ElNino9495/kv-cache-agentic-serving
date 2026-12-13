@@ -1,6 +1,6 @@
 # Step 2: baseline profiling (Phase 0)
 
-[Project overview](../README.md) | Before: [Step 1, the proposal](../01_Proposal/) | Next: [Step 3, real traces and guess scoring](../03_Consensus_Scoring/)
+[Project overview](../README.md) | Before: [Step 1, the proposal](../01_Proposal/) | After: [Step 3, real traces and guess scoring](../03_Consensus_Scoring/)
 
 ## Question
 

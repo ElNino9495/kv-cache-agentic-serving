@@ -1,7 +1,7 @@
 # 5. Benchmarks
 
 This page describes the data, models, metrics and systems, and the protocol of both benchmarks.
-The commands are in [`kv_manager/README.md`](../../kv_manager/README.md).
+The commands are in [`04_System_Design/README.md`](../../04_System_Design/README.md).
 
 ## Workload: real agent recordings
 
@@ -28,7 +28,7 @@ We use the longest run from each of 10 projects:
 Each recording is formatted in the Llama-3 chat format: system, task, then alternating agent
 messages (with the command they ran) and tool outputs (`ipython` role). Phase 0 also used ALFWorld
 traces and synthetic filler. The download and formatting code is in
-[`kv_manager/experiments/gate/data.py`](../../kv_manager/experiments/gate/data.py).
+[`04_System_Design/experiments/gate/data.py`](../../04_System_Design/experiments/gate/data.py).
 
 ## Models
 
@@ -115,7 +115,7 @@ on, and the **same GPU KV budget** (`--kv-cache-memory-bytes`, 16 GiB by default
 | `kvm_int4`, `kvm_int2` | Our connector, uniform 4-bit or 2-bit reload (block 0 and recent window in bf16) |
 | `kvm_draft` (M2) | Our connector, 2-bit reload with draft-selected bf16 upgrades |
 
-**Protocol** ([`kv_manager/bench/replay.py`](../../kv_manager/bench/replay.py)):
+**Protocol** ([`04_System_Design/bench/replay.py`](../../04_System_Design/bench/replay.py)):
 - **N concurrent agents.** Each replays one recording, cycling through the 10 and starting at a
   random time within a 10 s window.
 - **Requests.** Each turn sends the whole conversation so far as token ids to `/v1/completions`.
@@ -147,10 +147,10 @@ vLLM reloaded.
 
 - **Software:** Python 3.12, vLLM 0.27.1, torch 2.13.0 (CUDA 13.0) and transformers 5.14.1. Every
   dependency is pinned in
-  [`kv_manager/envt/requirements.lock.txt`](../../kv_manager/envt/requirements.lock.txt). Build with
-  `bash kv_manager/envt/setup_env.sh`.
+  [`04_System_Design/envt/requirements.lock.txt`](../../04_System_Design/envt/requirements.lock.txt). Build with
+  `bash 04_System_Design/envt/setup_env.sh`.
 - **GPUs:** NVIDIA A100 80 GB (driver ≥ 580). Phase 1 used a Colab T4.
-- **Tests:** `cd kv_manager && python -m pytest tests -q` runs on CPU in about 10 s.
+- **Tests:** `cd 04_System_Design && python -m pytest tests -q` runs on CPU in about 10 s.
 
 ## Reproducibility checklist
 

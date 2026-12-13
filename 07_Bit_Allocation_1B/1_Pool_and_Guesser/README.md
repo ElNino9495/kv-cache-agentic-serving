@@ -2,7 +2,7 @@
 
 Code: [`code/pool_and_guesser.ipynb`](code/pool_and_guesser.ipynb) (a Colab notebook, with its outputs). Results: [`results/`](results/)
 
-Back to the [overview](../README.md). Next: [experiment 2](../2_Key_Bits_One_Recording/).
+Back to the [overview](../README.md). After: [experiment 2](../2_Key_Bits_One_Recording/).
 
 ## Why
 
@@ -74,7 +74,7 @@ The full idea also moved 17 MB in the background for the guesser.
 - A simulation in `transformers`, not a real serving system.
 - Tokens are picked per token, the same for all layers and heads.
 
-## What came next
+## What this led to
 
 Keep no exact tokens at all. Spend the same bits as plain quantization, but spend them better. That is [experiment 2](../2_Key_Bits_One_Recording/).
 

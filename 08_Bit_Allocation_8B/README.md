@@ -1,6 +1,6 @@
-# Step 8: the same method on the 8B model, and timing (Phase 5)
+# Step 8: bit allocation on the 8B model, and timing (Phase 5)
 
-[Project overview](../README.md) | Before: [Step 7, bit allocation on the 1B model](../07_Bit_Allocation_1B/) | Next: [Step 9, final results](../09_Final_Results/)
+[Project overview](../README.md) | Before: [Step 7, bit allocation on the 1B model](../07_Bit_Allocation_1B/) | After: [Step 9, final results](../09_Final_Results/)
 
 Step 7 found, on the 1B model, that key bits and guessed value bits lower the damage at the same memory. This
 step runs the same ideas on Llama-3.1-8B and measures whether the work fits inside a tool call.
@@ -13,30 +13,34 @@ step runs the same ideas on Llama-3.1-8B and measures whether the work fits insi
 
 ## Code
 
-The code lives in the shared 8B code folder, [`kv_manager/`](../kv_manager/).
-
 | File | What it does |
 |---|---|
-| [`kv_manager/experiments/gate/mixbits.py`](../kv_manager/experiments/gate/mixbits.py) | Bit allocation: MixKVQ tiers for keys, bits per token for values |
-| [`kv_manager/experiments/gate/run_mixbits.py`](../kv_manager/experiments/gate/run_mixbits.py) | Runs the study on the 31 pauses, including the guesser and the timing |
-| [`kv_manager/experiments/gate/summarize_mixbits.py`](../kv_manager/experiments/gate/summarize_mixbits.py) | Tables, paired 95% ranges, verdicts, tool-call lengths |
-| [`kv_manager/experiments/gate/greatlakes_mixkvq.sbatch`](../kv_manager/experiments/gate/greatlakes_mixkvq.sbatch) | Cluster job file |
-| [`kv_manager/tests/test_mixbits.py`](../kv_manager/tests/test_mixbits.py), [`test_guesser.py`](../kv_manager/tests/test_guesser.py) | Unit tests |
+| [`experiments/gate/mixbits.py`](experiments/gate/mixbits.py) | Bit allocation: MixKVQ tiers for keys, bits per token for values |
+| [`experiments/gate/run_mixbits.py`](experiments/gate/run_mixbits.py) | Runs the study on the 31 pauses, including the guesser and the timing |
+| [`experiments/gate/summarize_mixbits.py`](experiments/gate/summarize_mixbits.py) | Tables, paired 95% ranges, verdicts, tool-call lengths |
+| [`experiments/gate/greatlakes_mixkvq.sbatch`](experiments/gate/greatlakes_mixkvq.sbatch) | Cluster job file |
+| [`experiments/gate/run_gate.py`](experiments/gate/run_gate.py), [`data.py`](experiments/gate/data.py), [`fakequant.py`](experiments/gate/fakequant.py), [`plot_gate.py`](experiments/gate/plot_gate.py), [`kvm/quant.py`](kvm/quant.py) | Code from Steps 4 and 5 that this study builds on (model loading, the recordings, quantization, statistics). The same files as there |
+| [`tests/test_mixbits.py`](tests/test_mixbits.py), [`tests/test_guesser.py`](tests/test_guesser.py) | Unit tests (run on CPU) |
 
 ## Results
 
-All under [`kv_manager/results/gate_mixkvq/`](../kv_manager/results/gate_mixkvq/). Each folder has `summary.md`
-with the full tables.
+All under [`results/gate_mixkvq/`](results/gate_mixkvq/). Each job folder has `summary.md` with the full tables.
 
 | Job | Rules | Folder (recorded replies) |
 |---|---|---|
-| 1: key bits, value bits from past attention | R1 to R4, in [`RULES.md`](../kv_manager/results/gate_mixkvq/RULES.md) | [`llama-3.1-8b-instruct-real/`](../kv_manager/results/gate_mixkvq/llama-3.1-8b-instruct-real/) |
-| 2: where the best case gets its information | R5, in [`RULES_R5.md`](../kv_manager/results/gate_mixkvq/RULES_R5.md) | [`llama-3.1-8b-instruct-real-split/`](../kv_manager/results/gate_mixkvq/llama-3.1-8b-instruct-real-split/) |
-| 3: the guesser | R6 to R8, in [`RULES_R6.md`](../kv_manager/results/gate_mixkvq/RULES_R6.md) | [`llama-3.1-8b-instruct-real-guess/`](../kv_manager/results/gate_mixkvq/llama-3.1-8b-instruct-real-guess/) |
+| 1: key bits, value bits from past attention | R1 to R4, in [`RULES.md`](results/gate_mixkvq/RULES.md) | [`llama-3.1-8b-instruct-real/`](results/gate_mixkvq/llama-3.1-8b-instruct-real/) |
+| 2: where the best case gets its information | R5, in [`RULES_R5.md`](results/gate_mixkvq/RULES_R5.md) | [`llama-3.1-8b-instruct-real-split/`](results/gate_mixkvq/llama-3.1-8b-instruct-real-split/) |
+| 3: the guesser | R6 to R8, in [`RULES_R6.md`](results/gate_mixkvq/RULES_R6.md) | [`llama-3.1-8b-instruct-real-guess/`](results/gate_mixkvq/llama-3.1-8b-instruct-real-guess/) |
 
-Each job was also run on text written by the model itself (the `self-T0.7` folders), for information.
-The length of every recorded tool call is in
-[`pauses_all.csv`](../kv_manager/results/gate_mixkvq/llama-3.1-8b-instruct-real-guess/pauses_all.csv).
+- Each job was also run on text written by the model itself (the `self-T0.7` folders), for information.
+- The length of every recorded tool call is in
+  [`pauses_all.csv`](results/gate_mixkvq/llama-3.1-8b-instruct-real-guess/pauses_all.csv).
+- The guesses the model wrote are in
+  [`guesses.jsonl`](results/gate_mixkvq/llama-3.1-8b-instruct-real-guess/guesses.jsonl).
+- [`results/gate_mixkvq_smoke/`](results/gate_mixkvq_smoke/) holds one-pause test runs.
+- [`results/gate/samples.csv`](results/gate/samples.csv) and
+  [`results/gate_fetch/`](results/gate_fetch/) hold two small inputs this study reads from Steps 5 and 6: the
+  list of 31 pauses, and the replies the model wrote for itself.
 
 ## How the test works
 
@@ -99,9 +103,20 @@ The recordings carry timestamps, so the length of each of the 719 tool calls is 
 
 - Key bits cost almost nothing extra.
 - A round of guesses does not fit a typical tool call.
-- The 4% of calls that last longer than a guess hold 77% of all waiting time, so guessing only on long calls
-  would still cover most of the time a cache sits idle.
+- The 4% of calls that last longer than a guess hold 77% of all waiting time.
 
 ## How to run
 
-[`kv_manager/README.md`](../kv_manager/README.md). It needs a GPU with 40 GB or more.
+Run from this folder. It needs a GPU with 40 GB or more.
+
+```bash
+python -m experiments.gate.data                                           # download the recordings (CPU)
+CUDA_VISIBLE_DEVICES=0 python -m experiments.gate.run_mixbits               # job 1: results/gate_mixkvq/<model>-real/
+CUDA_VISIBLE_DEVICES=0 python -m experiments.gate.run_mixbits --rows split  # job 2
+CUDA_VISIBLE_DEVICES=0 python -m experiments.gate.run_mixbits --rows guess  # job 3: the guesser
+python -m experiments.gate.summarize_mixbits --dir results/gate_mixkvq/llama-3.1-8b-instruct-real-guess
+
+ACCOUNT=<your_account> bash experiments/gate/greatlakes_mixkvq.sbatch       # the cluster jobs
+
+python -m pytest tests -q                                                   # unit tests, CPU
+```

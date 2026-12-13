@@ -1,6 +1,6 @@
 # Step 3: real traces and guess scoring (Phase 1)
 
-[Project overview](../README.md) | Before: [Step 2, baseline profiling](../02_Baseline_Profiling/) | Next: [Step 4, the new design](../04_System_Design/)
+[Project overview](../README.md) | Before: [Step 2, baseline profiling](../02_Baseline_Profiling/) | After: [Step 4, the new design](../04_System_Design/)
 
 ## Questions
 

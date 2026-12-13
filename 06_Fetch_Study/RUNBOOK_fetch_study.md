@@ -1,7 +1,7 @@
 # Runbook: per-step fetch study (runs 2 to 5)
 
 > **Status (22 Nov 2026).** Run 2 is done: it ran on 2 × A100 80 GB with this runbook, and the results are
-> committed (`kv_manager/results/gate_fetch/llama-3.1-8b-instruct-base2/` and `-base1/`). Run 3 runs on the
+> committed (`06_Fetch_Study/results/gate_fetch/llama-3.1-8b-instruct-base2/` and `-base1/`). Run 3 runs on the
 > project's Slurm cluster (`experiments/gate/greatlakes_fetch.sbatch`), not with this runbook; it is done
 > (`-base2-pf128/`, `-base1-pf128/`). Run 4 (base 1: prefill fetch 512, and self-written targets at temperature
 > 0 and 0.7) also ran there and is done (`-base1-pf512/`, `-base1-pf128-self-T0/`, `-base1-pf128-self-T0.7/`).
@@ -98,7 +98,7 @@ git-ignored `results/cluster/` instead, so this is needed once. Run each line on
 gone only makes its own `mv` fail):
 
 ```bash
-cd ~/kv-cache-agentic-serving/kv_manager
+cd ~/kv-cache-agentic-serving/06_Fetch_Study
 mkdir -p results/cluster/old/gate_fetch results/cluster/old/gate_fetch_smoke
 mv results/gate_fetch/llama-3.1-8b-instruct-base1-pf512 results/cluster/old/gate_fetch/
 mv results/gate_fetch/llama-3.1-8b-instruct-base1-pf128-self-T0 results/cluster/old/gate_fetch/
@@ -111,7 +111,7 @@ git pull
 ```
 
 `git status --short` should list nothing under `results/gate_fetch/` before the pull. Run 4's Slurm logs in
-`kv_manager/` are git-ignored now and can stay.
+`06_Fetch_Study/` are git-ignored now and can stay.
 
 **Why it matters.** These runs decide how the project's final system reloads KV after a tool call: either plain
 uniform low-bit reload (already built), or a per-step fetch path, which is worth building only if it beats uniform
@@ -138,11 +138,11 @@ Clone the repository. Everything is on the `main` branch.
 ```bash
 git clone <repository URL>
 cd <repository>
-ls kv_manager/experiments/gate/local_fetch.sh   # must exist
-cd kv_manager
+ls 06_Fetch_Study/experiments/gate/local_fetch.sh   # must exist
+cd 06_Fetch_Study
 ```
 
-All later commands run from this `kv_manager/` directory.
+All later commands run from this `06_Fetch_Study/` directory.
 
 ### 3. One command: setup, check, run
 
@@ -245,7 +245,7 @@ exists, close it first (`tmux kill-session -t fetch`).
 Exactly one file, printed at the end of the run:
 
 ```
-kv_manager/results/fetch_study_results_<date-time>.tgz
+06_Fetch_Study/results/fetch_study_results_<date-time>.tgz
 ```
 
 It contains both bases' results (`metrics.csv`, `samples.csv`, `summary.md`, `spec_guesses.csv`, the diagnostic
@@ -257,12 +257,12 @@ send the newest `.tgz` anyway, or the `results/fetch_logs/` folder if no `.tgz` 
 ## Part C: MixKVQ study (30 Nov 2026; done)
 
 A separate study, not run with this runbook: three Great Lakes A40 submissions of
-`kv_manager/experiments/gate/greatlakes_mixkvq.sbatch` (`ROWS=study`, `ROWS=split`, then `ROWS=guess`), each with a real-target job
+`08_Bit_Allocation_8B/experiments/gate/greatlakes_mixkvq.sbatch` (`ROWS=study`, `ROWS=split`, then `ROWS=guess`), each with a real-target job
 (decides the rules) and a self-target job (run 4's T=0.7 targets, for information). Llama-3.1-8B-Instruct, the gate's
 31 pauses. It asks whether query-aware mixed precision (MixKVQ, arXiv 2512.19206: per-channel key bits from query
 magnitude x channel range; plus per-token value bits from attention, Kush's allocator with a 1-bit floor) gives a
 memory saving over uniform int3 without a draft model. Rules were committed before each run
-(`kv_manager/results/gate_mixkvq/RULES.md`, `RULES_R5.md`, `RULES_R6.md`). ΔNLL in nats per target token vs. bf16, paired 95%
+(`08_Bit_Allocation_8B/results/gate_mixkvq/RULES.md`, `RULES_R5.md`, `RULES_R6.md`). ΔNLL in nats per target token vs. bf16, paired 95%
 bootstrap CIs over pauses; real targets.
 
 | Rule | Test | Result |
@@ -285,4 +285,4 @@ tool pauses of median 0.15 s. Kush's guesser (guess job): +0.0154 alone, +0.0166
 the best case's bits more often than past attention (61% vs 40% without the floor, as on the 1B), but that does not
 turn into quality, and it takes 6.3 s median per pause (13.7 s with past attention; fits 2/31 pauses).
 Conclusion: nothing buildable without seeing the reply, the guesser included, beats uniform int3.
-Results: `kv_manager/results/gate_mixkvq/`; details in each `summary.md`.
+Results: `08_Bit_Allocation_8B/results/gate_mixkvq/`; details in each `summary.md`.

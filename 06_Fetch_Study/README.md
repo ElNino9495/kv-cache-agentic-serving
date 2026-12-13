@@ -1,6 +1,6 @@
 # Step 6: the fetch study on the 8B model (Phase 3)
 
-[Project overview](../README.md) | Before: [Step 5, the gate](../05_Gate_Experiment/) | Next: [Step 7, bit allocation on the 1B model](../07_Bit_Allocation_1B/)
+[Project overview](../README.md) | Before: [Step 5, the gate](../05_Gate_Experiment/) | After: [Step 7, bit allocation on the 1B model](../07_Bit_Allocation_1B/)
 
 Step 5 chose a precision once, when the cache is reloaded. This step tries the idea of the SpeCache paper
 instead: keep a very rough cache on the GPU and fetch exact tokens from the CPU for every new word.
@@ -11,28 +11,32 @@ Can a 1-bit or 2-bit cache on the GPU, plus a few exact tokens fetched at every 
 
 ## Code
 
-The code lives in the shared 8B code folder, [`kv_manager/`](../kv_manager/).
-
 | File | What it does |
 |---|---|
-| [`kv_manager/experiments/gate/fetch_attn.py`](../kv_manager/experiments/gate/fetch_attn.py) | The core: attention with per-step fetching, all selection schemes, the prefill fetch, memory estimates |
-| [`kv_manager/experiments/gate/run_fetch.py`](../kv_manager/experiments/gate/run_fetch.py) | Runs the study on the 31 pauses |
-| [`kv_manager/experiments/gate/summarize_fetch.py`](../kv_manager/experiments/gate/summarize_fetch.py) | Tables, paired 95% ranges, and the verdicts for run 5 |
-| [`kv_manager/experiments/gate/greatlakes_fetch.sbatch`](../kv_manager/experiments/gate/greatlakes_fetch.sbatch), [`local_fetch.sh`](../kv_manager/experiments/gate/local_fetch.sh), [`cloudlab_fetch.sh`](../kv_manager/experiments/gate/cloudlab_fetch.sh) | Job files for the cluster and for other machines |
+| [`experiments/gate/fetch_attn.py`](experiments/gate/fetch_attn.py) | The core: attention with per-step fetching, all selection schemes, the prefill fetch, memory estimates |
+| [`experiments/gate/run_fetch.py`](experiments/gate/run_fetch.py) | Runs the study on the 31 pauses |
+| [`experiments/gate/summarize_fetch.py`](experiments/gate/summarize_fetch.py) | Tables, paired 95% ranges, and the verdicts for run 5 |
+| [`experiments/gate/greatlakes_fetch.sbatch`](experiments/gate/greatlakes_fetch.sbatch), [`local_fetch.sh`](experiments/gate/local_fetch.sh), [`cloudlab_fetch.sh`](experiments/gate/cloudlab_fetch.sh) | Job files for the cluster and for other machines |
+| [`experiments/gate/run_gate.py`](experiments/gate/run_gate.py), [`data.py`](experiments/gate/data.py), [`fakequant.py`](experiments/gate/fakequant.py), [`plot_gate.py`](experiments/gate/plot_gate.py), [`kvm/quant.py`](kvm/quant.py) | Code from Steps 4 and 5 that this study builds on (model loading, the recordings, quantization, statistics). The same files as there |
+| [`tests/`](tests/) | Unit tests of the fetch code (run on CPU) |
 | [`RUNBOOK_fetch_study.md`](RUNBOOK_fetch_study.md) | Step-by-step instructions to run the study on your own GPUs |
 
 ## Results
 
-All under [`kv_manager/results/gate_fetch/`](../kv_manager/results/gate_fetch/). Each folder has `summary.md`,
-`metrics.csv` and `samples.csv`.
+All under [`results/gate_fetch/`](results/gate_fetch/). Each run folder has `summary.md`, `metrics.csv` and
+`samples.csv`.
 
 | Run | Folder |
 |---|---|
-| 1 | [`llama-3.1-8b-instruct/`](../kv_manager/results/gate_fetch/llama-3.1-8b-instruct/) |
-| 2 | [`llama-3.1-8b-instruct-base2/`](../kv_manager/results/gate_fetch/llama-3.1-8b-instruct-base2/), [`-base1/`](../kv_manager/results/gate_fetch/llama-3.1-8b-instruct-base1/) |
-| 3 | [`-base2-pf128/`](../kv_manager/results/gate_fetch/llama-3.1-8b-instruct-base2-pf128/), [`-base1-pf128/`](../kv_manager/results/gate_fetch/llama-3.1-8b-instruct-base1-pf128/) |
-| 4 | [`-base1-pf512/`](../kv_manager/results/gate_fetch/llama-3.1-8b-instruct-base1-pf512/), [`-base1-pf128-self-T0/`](../kv_manager/results/gate_fetch/llama-3.1-8b-instruct-base1-pf128-self-T0/), [`-base1-pf128-self-T0.7/`](../kv_manager/results/gate_fetch/llama-3.1-8b-instruct-base1-pf128-self-T0.7/) |
-| 5 | The code is in the repository; the result files were not committed. The outcome is in the table below |
+| 1 | [`llama-3.1-8b-instruct/`](results/gate_fetch/llama-3.1-8b-instruct/) |
+| 2 | [`llama-3.1-8b-instruct-base2/`](results/gate_fetch/llama-3.1-8b-instruct-base2/), [`-base1/`](results/gate_fetch/llama-3.1-8b-instruct-base1/) |
+| 3 | [`-base2-pf128/`](results/gate_fetch/llama-3.1-8b-instruct-base2-pf128/), [`-base1-pf128/`](results/gate_fetch/llama-3.1-8b-instruct-base1-pf128/) |
+| 4 | [`-base1-pf512/`](results/gate_fetch/llama-3.1-8b-instruct-base1-pf512/), [`-base1-pf128-self-T0/`](results/gate_fetch/llama-3.1-8b-instruct-base1-pf128-self-T0/), [`-base1-pf128-self-T0.7/`](results/gate_fetch/llama-3.1-8b-instruct-base1-pf128-self-T0.7/) |
+| 5 | The code is here; the result files were not committed. The outcome is in the table below |
+
+Also here: [`results/fetch_logs/`](results/fetch_logs/) (job logs), [`results/gate_fetch_smoke/`](results/gate_fetch_smoke/)
+(one-pause test runs), and [`results/gate/samples.csv`](results/gate/samples.csv) (the list of 31 pauses from
+Step 5, which this study reads).
 
 ## How the test works
 
@@ -65,7 +69,7 @@ Names used in the result files:
 | 4 | A bigger prefill fetch; text written by the model itself | **First clear win:** 1-bit plus fresh fetching beats plain 2-bit at equal GPU memory, in all three jobs |
 | 5 | Four ideas to make it cheaper, each with a pass rule written before the run | All four failed |
 
-Run 4 in numbers (ΔNLL; negative difference means less damage than plain 2-bit):
+Run 4 in numbers (ΔNLL; a negative difference means less damage than plain 2-bit):
 
 | Job | Plain 2-bit | Fresh fetching at equal memory | Difference [95% range] |
 |---|---|---|---|
@@ -95,9 +99,23 @@ Run 5:
 
 ## What this changed
 
-Exact tokens are too expensive, whether they are kept or fetched. The next step keeps no exact token at all and
-asks a different question: with the same memory as plain storage, where should the bits go?
+Exact tokens are too expensive, whether they are kept or fetched. Step 7 keeps no exact token at all and asks a
+different question: with the same memory as plain storage, where should the bits go?
 
 ## How to run
 
-[`RUNBOOK_fetch_study.md`](RUNBOOK_fetch_study.md) and [`kv_manager/README.md`](../kv_manager/README.md).
+Run from this folder. It needs a GPU with 40 GB or more. Full instructions for a new machine are in
+[`RUNBOOK_fetch_study.md`](RUNBOOK_fetch_study.md).
+
+```bash
+python -m experiments.gate.data                                            # download the recordings (CPU)
+CUDA_VISIBLE_DEVICES=0 python -m experiments.gate.run_fetch                 # 2-bit base: results/gate_fetch/<model>-base2/
+CUDA_VISIBLE_DEVICES=0 python -m experiments.gate.run_fetch --base-bits 1   # 1-bit base: results/gate_fetch/<model>-base1/
+CUDA_VISIBLE_DEVICES=0 python -m experiments.gate.run_fetch --base-bits 1 --prefill-fetch-k 128   # with the prefill fetch
+python -m experiments.gate.summarize_fetch --dir results/gate_fetch/<run folder>   # tables and 95% ranges
+
+bash experiments/gate/local_fetch.sh                                        # any Linux machine with A100s: setup and full run
+ACCOUNT=<your_account> bash experiments/gate/greatlakes_fetch.sbatch        # the cluster jobs
+
+python -m pytest tests -q                                                   # unit tests, CPU
+```

@@ -1,6 +1,6 @@
 # Step 1: the proposal
 
-[Project overview](../README.md) | Next: [Step 2, baseline profiling](../02_Baseline_Profiling/)
+[Project overview](../README.md) | After: [Step 2, baseline profiling](../02_Baseline_Profiling/)
 
 **Title at the time:** "Speculative KV Cache Quantization for Agentic Serving"
 

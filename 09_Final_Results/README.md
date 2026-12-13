@@ -1,13 +1,42 @@
 # Step 9: final method and final results
 
-[Project overview](../README.md) | Before: [Step 8, the 8B model and timing](../08_Bit_Allocation_8B/)
+[Project overview](../README.md) | Before: [Step 8, bit allocation on the 8B model](../08_Bit_Allocation_8B/)
 
-| | |
+## Documents
+
+| File | What it is |
 |---|---|
-| **Final report** | [`Final_Report.pdf`](Final_Report.pdf) |
-| **Poster** | [`Poster.pdf`](Poster.pdf) |
+| [`Final_Report.pdf`](Final_Report.pdf) | The final report |
+| [`Poster.pdf`](Poster.pdf) | The final poster |
 
 The same two files are also at the top level of the repository.
+
+## Code
+
+| File | What it is |
+|---|---|
+| [`code/final_method_1B_model.ipynb`](code/final_method_1B_model.ipynb) | The final method on Llama-3.2-1B: one Colab notebook, with its outputs. Open it in Google Colab with a T4 or L4 GPU and run all cells |
+| [`code/final_method_8B_model/mixbits.py`](code/final_method_8B_model/mixbits.py) | The final method on Llama-3.1-8B: bit allocation for keys and values |
+| [`code/final_method_8B_model/run_mixbits.py`](code/final_method_8B_model/run_mixbits.py) | Runs it on the 31 tool calls, with the guesser and the timing |
+| [`code/final_method_8B_model/summarize_mixbits.py`](code/final_method_8B_model/summarize_mixbits.py) | Tables, 95% ranges and verdicts |
+| [`code/make_figures.py`](code/make_figures.py) | Draws the three figures below from the result files |
+
+These are the same files as in [Step 7, experiment 5](../07_Bit_Allocation_1B/5_Final_Method/) and
+[Step 8](../08_Bit_Allocation_8B/). To run the 8B code, use the Step 8 folder: it also holds the files this
+code imports and the job script.
+
+## Results
+
+| File | What it holds |
+|---|---|
+| [`results/1B_model_all_methods.csv`](results/1B_model_all_methods.csv) | 1B model: damage of every method at 2-bit and 3-bit memory, with 95% ranges |
+| [`results/1B_model_head_to_head.csv`](results/1B_model_head_to_head.csv) | 1B model: pairs of methods compared on the same words |
+| [`results/1B_model_per_recording.csv`](results/1B_model_per_recording.csv) | 1B model: every method on each of the 10 recordings |
+| [`results/1B_model_time_per_turn.csv`](results/1B_model_time_per_turn.csv) | 1B model: time for the guess, the bit decision and the shrinking |
+| [`results/8B_model_all_methods.md`](results/8B_model_all_methods.md) | 8B model: every method, the pass rules and verdicts, bit agreement, timing |
+| [`results/8B_model_per_tool_call.csv`](results/8B_model_per_tool_call.csv) | 8B model: every method on each of the 31 tool calls |
+| [`results/tool_call_lengths_719_calls.csv`](results/tool_call_lengths_719_calls.csv) | Length of every recorded tool call |
+| [`figures/`](figures/) | The three figures below |
 
 ## The final method
 
@@ -20,22 +49,6 @@ storage, but the bits are spread unevenly.
 3. **Value bits:** each old token gets 1 to 6 bits. Tokens that the guesses and the past replies looked at get
    more.
 4. The cache is shrunk with those bits before the tool returns.
-
-## Final code
-
-| What | Code |
-|---|---|
-| The final method on the 1B model | [`07_Bit_Allocation_1B/5_Final_Method/code/`](../07_Bit_Allocation_1B/5_Final_Method/code/) (one Colab notebook, with its outputs) |
-| The final method on the 8B model | [`kv_manager/experiments/gate/run_mixbits.py`](../kv_manager/experiments/gate/run_mixbits.py), [`mixbits.py`](../kv_manager/experiments/gate/mixbits.py), [`summarize_mixbits.py`](../kv_manager/experiments/gate/summarize_mixbits.py) |
-| The three figures below | [`code/make_figures.py`](code/make_figures.py) |
-
-## Final result files
-
-| What | Results |
-|---|---|
-| 1B model: every method, every recording | [`07_Bit_Allocation_1B/5_Final_Method/results/`](../07_Bit_Allocation_1B/5_Final_Method/results/) (`summary.csv`, `head_to_head.csv`, `per_recording.csv`) |
-| 8B model: every method, with the pass rules | [`kv_manager/results/gate_mixkvq/llama-3.1-8b-instruct-real-guess/summary.md`](../kv_manager/results/gate_mixkvq/llama-3.1-8b-instruct-real-guess/summary.md) |
-| Length of all 719 recorded tool calls | [`kv_manager/results/gate_mixkvq/llama-3.1-8b-instruct-real-guess/pauses_all.csv`](../kv_manager/results/gate_mixkvq/llama-3.1-8b-instruct-real-guess/pauses_all.csv) |
 
 ## Result 1: on the 1B model, key bits remove 73% of the damage and the guess removes 19% more
 
@@ -89,9 +102,9 @@ of all waiting time.
 - Reading a new tool output over an already shrunk history adds error before the reply starts.
 - Plain 3-bit quantization is a high bar. No mixed-precision or speculative scheme that we could build beats it
   at lower memory.
-- Tool-call time is very uneven, so guessing should be done only when a call is expected to be long.
+- Tool-call time is very uneven: a few long calls hold most of the waiting time.
 
-## What it is, and what it is not
+## What was reached
 
 | Goal | Reached? |
 |---|---|
@@ -99,22 +112,10 @@ of all waiting time.
 | Less memory for the same damage | No: nothing that can be built reaches plain 3-bit quality with less memory |
 | The guess fits inside a typical tool call | No: 6.3 s against a median of 0.15 s |
 
-## Next steps
-
-- Guess only on long tool calls.
-- Predict value bits right after the tool output arrives, with a fast draft model that can see it.
-- Fused kernels for mixed-bit packing, and plain 3-bit reload inside vLLM to measure real time to first token.
-- Task completion on SWE-bench and longer agent runs, to check that next-word damage translates to accuracy.
-
 ## Redrawing the figures
 
-From the repository root:
+Run from this folder. It needs `matplotlib`.
 
 ```bash
-python 09_Final_Results/code/make_figures.py \
-    07_Bit_Allocation_1B/5_Final_Method/results/summary.csv \
-    kv_manager/results/gate_mixkvq/llama-3.1-8b-instruct-real-guess/pauses_all.csv \
-    09_Final_Results/figures
+python code/make_figures.py results/1B_model_all_methods.csv results/tool_call_lengths_719_calls.csv figures
 ```
-
-It needs `matplotlib`.

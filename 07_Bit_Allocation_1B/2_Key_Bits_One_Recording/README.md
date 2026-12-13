@@ -2,7 +2,7 @@
 
 Code: [`code/key_bits_one_recording.ipynb`](code/key_bits_one_recording.ipynb) (a Colab notebook, with its outputs). Results: [`results/`](results/)
 
-Back to the [overview](../README.md). Before: [experiment 1](../1_Pool_and_Guesser/). Next: [experiment 3](../3_Key_Bits_Ten_Recordings/).
+Back to the [overview](../README.md). Before: [experiment 1](../1_Pool_and_Guesser/). After: [experiment 3](../3_Key_Bits_Ten_Recordings/).
 
 ## Why
 
@@ -67,7 +67,7 @@ Cost per turn: the guesser about 1.6 seconds, deciding the bits 186 ms, shrinkin
 - The guesser looked about 9% better than past queries, but the 95% ranges overlap.
 - It is not a memory saving: 2-bit with this method (0.0303) is still worse than plain 3-bit (0.0111).
 
-## What came next
+## What this led to
 
 Run the same test on ten recordings to see if the win and the guesser's small lead are real. That is [experiment 3](../3_Key_Bits_Ten_Recordings/).
 

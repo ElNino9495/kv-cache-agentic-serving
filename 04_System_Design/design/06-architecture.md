@@ -2,7 +2,7 @@
 
 The system is an out-of-tree **vLLM 0.27.1 KV connector**. vLLM loads it by module path, and it
 needs no changes to vLLM and no custom kernels. Code lives in
-[`kv_manager/kvm/`](../../kv_manager/kvm/).
+[`04_System_Design/kvm/`](../../04_System_Design/kvm/).
 
 ```
 vllm serve unsloth/Llama-3.1-8B-Instruct --attention-backend FLASH_ATTN --kv-cache-memory-bytes <budget> \
@@ -34,12 +34,12 @@ The scheduler side passes per-step **metadata** to the worker side.
 
 | File | Role |
 |---|---|
-| [`quant.py`](../../kv_manager/kvm/quant.py) | Block-wise KIVI-style quantization in PyTorch: `pack_blocks` and `unpack_blocks` (whole blocks to and from one byte row), `block_bytes` (byte accounting). The offline gate experiment uses the same functions. |
-| [`sched.py`](../../kv_manager/kvm/sched.py) | Scheduler-side bookkeeping in pure Python: `BlockIndex` (block hash → CPU slot, LRU eviction, pins), `plan_bits` (precision per block), `SchedulerState` (load and save jobs, stats) |
-| [`transfer.py`](../../kv_manager/kvm/transfer.py) | Worker-side `KVTransfer`: pinned host pools, gather and scatter of blocks across layers, device↔host copies, quantize and dequantize, all on a side CUDA stream with completion events |
-| [`connector.py`](../../kv_manager/kvm/connector.py) | `AgentKVConnector`, thin glue between the vLLM hooks and the two classes above |
+| [`quant.py`](../../04_System_Design/kvm/quant.py) | Block-wise KIVI-style quantization in PyTorch: `pack_blocks` and `unpack_blocks` (whole blocks to and from one byte row), `block_bytes` (byte accounting). The offline gate experiment uses the same functions. |
+| [`sched.py`](../../04_System_Design/kvm/sched.py) | Scheduler-side bookkeeping in pure Python: `BlockIndex` (block hash → CPU slot, LRU eviction, pins), `plan_bits` (precision per block), `SchedulerState` (load and save jobs, stats) |
+| [`transfer.py`](../../04_System_Design/kvm/transfer.py) | Worker-side `KVTransfer`: pinned host pools, gather and scatter of blocks across layers, device↔host copies, quantize and dequantize, all on a side CUDA stream with completion events |
+| [`connector.py`](../../04_System_Design/kvm/connector.py) | `AgentKVConnector`, thin glue between the vLLM hooks and the two classes above |
 | `draft.py` (M2) | Draft model owner and scorer |
-| [`../bench/`](../../kv_manager/bench/) | Replay client, server launcher and multi-system runner |
+| [`../bench/`](../../04_System_Design/bench/) | Replay client, server launcher and multi-system runner |
 
 ## Save path (tool call issued)
 
@@ -105,7 +105,7 @@ Pools are allocated once, at their exact size, and pinned with `cudaHostRegister
 | Side-stream work waits for the compute stream first | Saves read blocks only after the forward pass that wrote them |
 
 The scheduler-side rules are covered by CPU unit tests in
-[`kv_manager/tests/`](../../kv_manager/tests/).
+[`04_System_Design/tests/`](../../04_System_Design/tests/).
 
 ## Memory accounting
 

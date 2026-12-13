@@ -1,6 +1,30 @@
 # Step 4: system design and the vLLM plugin
 
-[Project overview](../README.md) | Before: [Step 3, real traces and guess scoring](../03_Consensus_Scoring/) | Next: [Step 5, the gate on the 8B model](../05_Gate_Experiment/)
+[Project overview](../README.md) | Before: [Step 3, real traces and guess scoring](../03_Consensus_Scoring/) | After: [Step 5, the gate on the 8B model](../05_Gate_Experiment/)
+
+## Question
+
+How can the idea run inside a real serving engine, without changing the engine?
+
+## Code
+
+| Folder or file | What it is |
+|---|---|
+| [`kvm/connector.py`](kvm/connector.py) | The plugin that vLLM loads (a KV connector for vLLM 0.27.1) |
+| [`kvm/quant.py`](kvm/quant.py) | Quantization of KV blocks (KIVI style), packing, byte counting |
+| [`kvm/sched.py`](kvm/sched.py) | Which blocks are stored where, and at which precision each is reloaded |
+| [`kvm/transfer.py`](kvm/transfer.py) | Copies between GPU and pinned CPU memory |
+| [`bench/replay.py`](bench/replay.py) | Benchmark client: replays the recordings as many agents at once |
+| [`bench/serve.sh`](bench/serve.sh), [`bench/run_systems.sh`](bench/run_systems.sh) | Start a server for one system; run the benchmark for several systems |
+| [`experiments/gate/data.py`](experiments/gate/data.py) | Downloads and formats the agent recordings (used by the benchmark) |
+| [`tests/`](tests/) | Unit tests for the plugin (run on CPU) |
+| [`envt/`](envt/) | Environment setup with pinned package versions |
+
+## Results
+
+The plugin was built and all its unit tests pass on CPU. It was **not run on a GPU**, so this step has no result
+files: there are no speed or throughput numbers from a running server. The part that would put the draft model
+inside the plugin was not built, because the test in [Step 5](../05_Gate_Experiment/) said no.
 
 ## Why the design changed
 
@@ -13,7 +37,7 @@ Step 3 showed two things that did not fit the proposal:
 So the idea moved to the moment an agent's cache is **reloaded after a tool call**. Before the model reads it,
 every block is turned back into ordinary 16-bit numbers, so no custom GPU code is needed.
 
-## The new design in short
+## The design in short
 
 1. **Tool call starts.** The agent's KV cache is copied to CPU memory, once exact and once in 2 bits. The GPU
    memory is free for other agents.
@@ -25,25 +49,7 @@ every block is turned back into ordinary 16-bit numbers, so no custom GPU code i
 
 The risk was clear from the start: reloading everything in plain 4-bit moves about the same bytes as
 "10 to 20% exact plus the rest in 2 bits", and needs no draft model. So before building the draft into the
-serving system, we wrote down a go / no-go test. That test is [Step 5](../05_Gate_Experiment/).
-
-## Code: the vLLM plugin
-
-The plugin is a KV connector for vLLM 0.27.1, with no change to vLLM itself.
-
-| File | What it does |
-|---|---|
-| [`kv_manager/kvm/connector.py`](../kv_manager/kvm/connector.py) | The connector that vLLM loads |
-| [`kv_manager/kvm/quant.py`](../kv_manager/kvm/quant.py) | Quantization of KV blocks (KIVI style), packing, byte counting |
-| [`kv_manager/kvm/sched.py`](../kv_manager/kvm/sched.py) | Which blocks are stored where, and at which precision each is reloaded |
-| [`kv_manager/kvm/transfer.py`](../kv_manager/kvm/transfer.py) | Copies between GPU and pinned CPU memory |
-| [`kv_manager/bench/`](../kv_manager/bench/) | A replay benchmark with many agents at once, and server launch scripts |
-| [`kv_manager/tests/`](../kv_manager/tests/) | Unit tests (run on CPU) |
-| [`kv_manager/envt/`](../kv_manager/envt/) | Environment setup with pinned package versions |
-
-**Status:** built, and all unit tests pass on CPU. It was never run on a GPU, so there are no speed or
-throughput numbers from a running server. The draft-model part was not built, because the test in Step 5 said
-no.
+plugin, we wrote down a go / no-go test. That test is [Step 5](../05_Gate_Experiment/).
 
 ## Design documents
 
@@ -62,3 +68,26 @@ no.
 
 [`Midterm_Presentation.pptx`](Midterm_Presentation.pptx): the motivation, the four-step approach, the results of
 Step 3, and the move to CPU offload.
+
+## How to run
+
+Run from this folder. It needs Linux and an NVIDIA GPU with driver 580 or newer.
+
+```bash
+# environment (Python 3.12, vLLM 0.27.1, all versions pinned)
+bash envt/setup_env.sh
+source envt/.venv/bin/activate
+
+# unit tests, CPU only
+python -m pytest tests -q
+
+# the plugin in a server, and the benchmark
+DRY_RUN=1 bash bench/serve.sh kvm_int2            # print the exact vllm serve command
+CUDA_VISIBLE_DEVICES=0 bash bench/run_systems.sh "vllm vllm_offload kvm_bf16 kvm_int4 kvm_int2" --agents 16
+```
+
+| System | What it is |
+|---|---|
+| `vllm` | Plain vLLM |
+| `vllm_offload` | vLLM with its own CPU offload plugin |
+| `kvm_bf16`, `kvm_int4`, `kvm_int2` | Our plugin, reloading everything exact, in 4 bits, or in 2 bits |

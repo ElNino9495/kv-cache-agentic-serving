@@ -168,7 +168,7 @@ The final method is better than keys only in every recording except `psf__reques
 | Measuring the values and deciding the bits | about 170 ms |
 | Shrinking the old cache | about 30 ms |
 
-The guesser runs while the tool runs. We did not measure how long real tool calls take, so we do not know yet if it always fits.
+The guesser runs while the tool runs. Real tool-call times were measured in [Step 8](../../08_Bit_Allocation_8B/): the median recorded tool call lasts 0.15 seconds, so a guess of this length does not fit a typical call.
 
 How the value bits are shared out at 2-bit: without the minimum, the guesser gives 0 bits to 44% of the tokens and 4 or more bits to 23%. With the minimum, every token has at least 1 bit and about 4% to 10% have 4 or more.
 
@@ -187,13 +187,6 @@ How the value bits are shared out at 2-bit: without the minimum, the guesser giv
 - Bits are chosen per token, per layer and per head. A real system would probably need whole blocks of tokens to share a bit number.
 - Seven ways of choosing value bits were tried. Picking the best one after seeing the results makes it look a little better than it is.
 - Quality is measured as KL on the next words, not as "did the agent still solve the task".
-
-## What to do next
-
-1. Run on the 8B model, with the 1B model as the guesser. For values the guesser only has to say which tokens matter, and tokens are the same in both models.
-2. Compare 1 guess against 4 and 8.
-3. Measure how long real tool calls take, against the 2.3 seconds the guesser needs.
-4. Find one setting that wins at both sizes.
 
 ## Settings of this run
 

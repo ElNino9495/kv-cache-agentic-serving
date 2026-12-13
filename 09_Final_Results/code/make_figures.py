@@ -2,9 +2,9 @@
 
     python make_figures.py <summary_1B.csv> <pauses_all.csv> <out_dir>
 
-summary_1B.csv  07_Bit_Allocation_1B/5_Final_Method/results/summary.csv (1B model, 10 recordings)
-pauses_all.csv  kv_manager/results/gate_mixkvq/llama-3.1-8b-instruct-real-guess/pauses_all.csv
-The 8B numbers are typed in below from summary.md in that same folder.
+summary_1B.csv  results/1B_model_all_methods.csv (1B model, 10 recordings)
+pauses_all.csv  results/tool_call_lengths_719_calls.csv (length of every recorded tool call)
+The 8B numbers are typed in below from results/8B_model_all_methods.md.
 
 Style follows the usual advice for poster graphs: direct labels and no legend box, no grid lines,
 axis titles written horizontally, and nothing smaller than 24 pt at printed size."""

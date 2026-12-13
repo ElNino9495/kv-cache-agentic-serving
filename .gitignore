@@ -4,21 +4,26 @@ __pycache__/
 *.safetensors
 *.bin
 .pytest_cache/
-
-# kv_manager: local environment (rebuild with kv_manager/envt/setup_env.sh) and downloaded data
-/kv_manager/envt/.venv/
-/kv_manager/envt/.python/
-/kv_manager/envt/.tools/
-/kv_manager/envt/.uv-cache/
-/kv_manager/data/
 .DS_Store
-/kv_manager/.gate-venv/
-/kv_manager/results/gate_fetch/.status-*
-# packed run archives and per-step fetch index dumps (large; the CSVs/summaries are committed instead)
-/kv_manager/results/*.tgz
-/kv_manager/results/**/fetch_idx.pt
-# cluster job output (greatlakes_fetch.sbatch RESULTS_ROOT) and Slurm logs in kv_manager/
-/kv_manager/results/cluster/
-/kv_manager/kv-fetch-*.log
-/kv_manager/kv-gate-*.log
-/kv_manager/kv-mixkvq-*.log
+
+# local Python environments (rebuild with 04_System_Design/envt/setup_env.sh)
+**/envt/.venv/
+**/envt/.python/
+**/envt/.tools/
+**/envt/.uv-cache/
+**/.gate-venv/
+
+# downloaded agent recordings (python -m experiments.gate.data)
+/04_System_Design/data/
+/05_Gate_Experiment/data/
+/06_Fetch_Study/data/
+/08_Bit_Allocation_8B/data/
+
+# run markers, packed archives, large per-step dumps and cluster output
+**/results/gate_fetch/.status-*
+**/results/*.tgz
+**/results/**/fetch_idx.pt
+**/results/cluster/
+kv-fetch-*.log
+kv-gate-*.log
+kv-mixkvq-*.log

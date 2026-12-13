@@ -2,7 +2,7 @@
 
 Code: [`code/key_bits_ten_recordings.ipynb`](code/key_bits_ten_recordings.ipynb) (a Colab notebook, with its outputs). Results: [`results/`](results/)
 
-Back to the [overview](../README.md). Before: [experiment 2](../2_Key_Bits_One_Recording/). Next: [experiment 4](../4_Value_Bits_Four_Recordings/).
+Back to the [overview](../README.md). Before: [experiment 2](../2_Key_Bits_One_Recording/). After: [experiment 4](../4_Value_Bits_Four_Recordings/).
 
 ## Why
 
@@ -70,7 +70,7 @@ One more check from this run: with only the keys at 2-bit (values exact) the dam
 - Without the guesser, this method is very close to **MixKVQ** (arXiv 2512.19206), which also gives key channels different bits using recent queries. So the key part is not new.
 - What this test adds to MixKVQ: an exact same-memory comparison, agent tool-call recordings, and the check that guessing ahead does not help for keys.
 
-## What came next
+## What this led to
 
 Look for a place where knowing the future can help. The values were still shrunk the plain way, and a value matters only as much as its token is looked at.
 Which tokens are looked at changes a lot from word to word (Phase 1 showed this). So the next test chooses bits per token for the values. That is [experiment 4](../4_Value_Bits_Four_Recordings/).

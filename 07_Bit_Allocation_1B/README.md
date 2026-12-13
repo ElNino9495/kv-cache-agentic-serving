@@ -1,6 +1,6 @@
 # Step 7: bit allocation on the 1B model (Phase 4)
 
-[Project overview](../README.md) | Before: [Step 6, the fetch study](../06_Fetch_Study/) | Next: [Step 8, the 8B model and timing](../08_Bit_Allocation_8B/)
+[Project overview](../README.md) | Before: [Step 6, the fetch study](../06_Fetch_Study/) | After: [Step 8, the 8B model and timing](../08_Bit_Allocation_8B/)
 
 Steps 5 and 6 showed that exact tokens cost too much, whether they are kept or fetched. This step keeps no exact token and asks where a fixed number of bits should go.
 
@@ -133,7 +133,7 @@ For comparison, plain 4-bit is about 0.0020.
 - **Ranges:** 95% ranges come from redrawing whole recordings (or whole turns when there are fewer than 5 recordings).
 - It is a simulation in Hugging Face `transformers`. Numbers are rounded as if stored in few bits but kept in 16-bit tensors. Sizes are calculated.
 
-## What is still open
+## Limits
 
 - **No memory saving.** Our 2-bit is not as good as plain 3-bit, and our 3-bit is not as good as plain 4-bit.
 - **Only the 1B model in this folder.** The method was later run on the 8B model, see below. A 1B guesser for the 8B model was not tested.
@@ -144,7 +144,7 @@ For comparison, plain 4-bit is about 0.0020.
 
 ## What was done after these experiments
 
-- **The 8B model.** Key bits and guessed value bits were run on Llama-3.1-8B on 31 tool calls. Key bits remove about half of the damage of plain 2-bit. The guess gives the lowest damage of everything that can be built, but the gain over key bits is not statistically clear there, and nothing reaches plain 3-bit quality with less memory. Results: [`kv_manager/results/gate_mixkvq/`](../kv_manager/results/gate_mixkvq/).
+- **The 8B model.** Key bits and guessed value bits were run on Llama-3.1-8B on 31 tool calls. Key bits remove about half of the damage of plain 2-bit. The guess gives the lowest damage of everything that can be built, but the gain over key bits is not statistically clear there, and nothing reaches plain 3-bit quality with less memory. Results: [`08_Bit_Allocation_8B/results/gate_mixkvq/`](../08_Bit_Allocation_8B/results/gate_mixkvq/).
 - **Tool-call time.** In the 719 recorded tool calls the median call lasts 0.15 seconds. One round of guesses takes about 6.3 seconds on the 8B model, so it fits in 2 of 31 tested calls.
 
 The whole project, in order, is in the [project overview](../README.md) and in [Step 8](../08_Bit_Allocation_8B/).

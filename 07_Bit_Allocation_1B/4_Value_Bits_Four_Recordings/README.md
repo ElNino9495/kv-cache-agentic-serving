@@ -2,7 +2,7 @@
 
 Code: [`code/value_bits_four_recordings.ipynb`](code/value_bits_four_recordings.ipynb) (a Colab notebook, with its outputs). Results: [`results/`](results/)
 
-Back to the [overview](../README.md). Before: [experiment 3](../3_Key_Bits_Ten_Recordings/). Next: [experiment 5](../5_Final_Method/).
+Back to the [overview](../README.md). Before: [experiment 3](../3_Key_Bits_Ten_Recordings/). After: [experiment 5](../5_Final_Method/).
 
 ## Why
 
@@ -79,7 +79,7 @@ A likely reason for the guesser alone failing: it gives 0 bits to 44% of the tok
 - Only four recordings.
 - No protection against a wrong guess giving a token 0 bits.
 
-## What came next
+## What this led to
 
 Run on ten recordings and add rows where every value gets at least 1 bit. That is [experiment 5](../5_Final_Method/), the final method.
 

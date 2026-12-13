@@ -10,7 +10,8 @@ CSE 585, University of Michigan, Fall 2026
 
 [![Poster](09_Final_Results/Poster_Preview.jpg)](Poster.pdf)
 
-The folders are numbered in the order the project happened. Read them from 01 to 09 to follow the story.
+The folders are numbered in the order the project happened. Read them from 01 to 09 to follow the project from
+the proposal to the final results. Every folder has a README, its code, and its results.
 
 ## The problem
 
@@ -31,29 +32,29 @@ cache deserve more bits?
 | 1 | [`01_Proposal/`](01_Proposal/) | | **The idea:** a small model guesses what the agent says next. Tokens the guesses look at stay exact (16-bit); the rest are stored in 2 or 4 bits |
 | 2 | [`02_Baseline_Profiling/`](02_Baseline_Profiling/) | Is the KV cache really a problem for agents? | Yes. Memory grows in a straight line with the context, and decoding slows |
 | 3 | [`03_Consensus_Scoring/`](03_Consensus_Scoring/) | Do guesses find the tokens the next reply needs? | Yes: 52% of them, against 32% for looking back. Storing tokens roughly does 7 to 18 times less damage than deleting them |
-| 4 | [`04_System_Design/`](04_System_Design/) | How can this run in a real serving engine? | New design: move the cache to CPU memory during the tool call and choose the precision when it is reloaded. A vLLM plugin was built |
+| 4 | [`04_System_Design/`](04_System_Design/) | How can this run in a real serving engine? | A design that moves the cache to CPU memory during the tool call and chooses the precision when it is reloaded. A vLLM plugin was built |
 | 5 | [`05_Gate_Experiment/`](05_Gate_Experiment/) | On the 8B model, does the idea beat plain 4-bit storage? | **No.** Plain 4-bit and 3-bit are almost lossless, so keeping some tokens exact cannot win |
 | 6 | [`06_Fetch_Study/`](06_Fetch_Study/) | What if exact tokens are fetched from the CPU for every word? | It beats plain 2-bit, but only by moving about 42 times more data |
 | 7 | [`07_Bit_Allocation_1B/`](07_Bit_Allocation_1B/) | With no exact token at all, where should the bits go? | **Key bits** remove 73% of the damage of plain 2-bit. **Value bits chosen with a guess** remove 19% more |
 | 8 | [`08_Bit_Allocation_8B/`](08_Bit_Allocation_8B/) | Does that hold on the 8B model, and does it fit in a tool call? | Key bits remove about half of the damage. A guess takes 6.3 s; half of all tool calls end within 0.15 s |
 | 9 | [`09_Final_Results/`](09_Final_Results/) | | The final method, the final numbers, the poster and the report |
 
-## Where the code is
+## Where the code and the results are
 
 | Step | Code | Results |
 |---|---|---|
 | 2 | [`02_Baseline_Profiling/code/`](02_Baseline_Profiling/code/) | [`02_Baseline_Profiling/results/`](02_Baseline_Profiling/results/) |
 | 3 | [`03_Consensus_Scoring/code/`](03_Consensus_Scoring/code/) | [`03_Consensus_Scoring/results/`](03_Consensus_Scoring/results/) |
-| 4 | [`kv_manager/kvm/`](kv_manager/kvm/) (the vLLM plugin), [`kv_manager/tests/`](kv_manager/tests/) | Built and tested on CPU; not run on a GPU |
-| 5 | [`kv_manager/experiments/gate/run_gate.py`](kv_manager/experiments/gate/run_gate.py) | [`kv_manager/results/gate/`](kv_manager/results/gate/), [`kv_manager/results/gate_uniform/`](kv_manager/results/gate_uniform/) |
-| 6 | [`kv_manager/experiments/gate/run_fetch.py`](kv_manager/experiments/gate/run_fetch.py), [`fetch_attn.py`](kv_manager/experiments/gate/fetch_attn.py) | [`kv_manager/results/gate_fetch/`](kv_manager/results/gate_fetch/) |
-| 7 | One notebook per experiment: [`1`](07_Bit_Allocation_1B/1_Pool_and_Guesser/code/), [`2`](07_Bit_Allocation_1B/2_Key_Bits_One_Recording/code/), [`3`](07_Bit_Allocation_1B/3_Key_Bits_Ten_Recordings/code/), [`4`](07_Bit_Allocation_1B/4_Value_Bits_Four_Recordings/code/), [`5 (final method)`](07_Bit_Allocation_1B/5_Final_Method/code/) | A `results/` folder next to each notebook; final: [`5_Final_Method/results/`](07_Bit_Allocation_1B/5_Final_Method/results/) |
-| 8 | [`kv_manager/experiments/gate/run_mixbits.py`](kv_manager/experiments/gate/run_mixbits.py), [`mixbits.py`](kv_manager/experiments/gate/mixbits.py) | [`kv_manager/results/gate_mixkvq/`](kv_manager/results/gate_mixkvq/) |
-| 9 | [`09_Final_Results/code/`](09_Final_Results/code/) (figures) | [`09_Final_Results/`](09_Final_Results/) |
+| 4 | [`04_System_Design/kvm/`](04_System_Design/kvm/) (the vLLM plugin), [`bench/`](04_System_Design/bench/), [`tests/`](04_System_Design/tests/) | Built and tested on CPU; not run on a GPU |
+| 5 | [`05_Gate_Experiment/experiments/gate/`](05_Gate_Experiment/experiments/gate/) | [`05_Gate_Experiment/results/`](05_Gate_Experiment/results/) |
+| 6 | [`06_Fetch_Study/experiments/gate/`](06_Fetch_Study/experiments/gate/) | [`06_Fetch_Study/results/`](06_Fetch_Study/results/) |
+| 7 | A `code/` folder in each of the five experiments, for example [`5_Final_Method/code/`](07_Bit_Allocation_1B/5_Final_Method/code/) | A `results/` folder next to each, for example [`5_Final_Method/results/`](07_Bit_Allocation_1B/5_Final_Method/results/) |
+| 8 | [`08_Bit_Allocation_8B/experiments/gate/`](08_Bit_Allocation_8B/experiments/gate/) | [`08_Bit_Allocation_8B/results/`](08_Bit_Allocation_8B/results/) |
+| 9 | [`09_Final_Results/code/`](09_Final_Results/code/) | [`09_Final_Results/results/`](09_Final_Results/results/), [`figures/`](09_Final_Results/figures/) |
 
-Steps 4, 5, 6 and 8 all run on the 8B model and share one codebase, [`kv_manager/`](kv_manager/). The later
-steps reuse the code and the list of test cases of the earlier ones, so that code is kept together in one
-folder. The README of each step lists exactly which files belong to it.
+Steps 5, 6 and 8 run on the 8B model. Each of those folders is complete on its own: next to its own scripts it
+holds the few files from the earlier steps that its scripts import (model loading, the recordings, the
+quantization library in `kvm/`), so the commands in its README run from that folder.
 
 ## The final method
 
@@ -100,25 +101,20 @@ All tables, per-recording numbers and the pass rules are in [`09_Final_Results/`
 - Reading a new tool output over an already shrunk history adds error before the reply starts.
 - Plain 3-bit quantization is a high bar. No mixed-precision or speculative scheme that we could build beats it
   at lower memory.
-- Tool-call time is very uneven. The 4% of calls that last longer than a guess hold 77% of all waiting time, so
-  guessing should be done only when a call is expected to be long.
-
-## Next steps
-
-- Guess only on long tool calls.
-- Predict value bits right after the tool output arrives, with a fast draft model that can see it.
-- Fused kernels for mixed-bit packing, and plain 3-bit reload inside vLLM to measure real time to first token.
-- Task completion on SWE-bench and longer agent runs, to check that next-word damage translates to accuracy.
+- Tool-call time is very uneven. The 4% of calls that last longer than a guess hold 77% of all waiting time.
 
 ## How to run
 
-| Step | How |
+Each folder's README has the exact commands.
+
+| Step | In short |
 |---|---|
-| 2 | [`02_Baseline_Profiling/README.md`](02_Baseline_Profiling/README.md) |
+| 2 | Python scripts; see [`02_Baseline_Profiling/README.md`](02_Baseline_Profiling/README.md) |
 | 3 | Open the notebook in [`03_Consensus_Scoring/code/`](03_Consensus_Scoring/code/) in Google Colab with a T4 GPU and run all cells |
-| 7 | Open the notebook of an experiment in Google Colab (T4 or L4) and run all cells |
-| 5, 6, 8 | [`kv_manager/README.md`](kv_manager/README.md) and the [fetch study runbook](06_Fetch_Study/RUNBOOK_fetch_study.md). These need a GPU with 40 GB or more |
-| Unit tests | `cd kv_manager && python -m pytest tests -q` (CPU) |
+| 4 | [`04_System_Design/README.md`](04_System_Design/README.md): environment setup, unit tests, the plugin in a server |
+| 5, 6, 8 | Run from the step's folder, for example `cd 05_Gate_Experiment && python -m experiments.gate.run_gate`. These need a GPU with 40 GB or more |
+| 7 | Open an experiment's notebook in Google Colab (T4 or L4) and run all cells |
+| 9 | [`09_Final_Results/README.md`](09_Final_Results/README.md) |
 
 ## Data, models and hardware
 
