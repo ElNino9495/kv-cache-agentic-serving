@@ -69,8 +69,7 @@ flowchart TD
 | 7 | Bit-allocation experiments (1B) | With no exact token at all, where should a fixed number of bits go? | Key bits: 73% less damage than plain 2-bit. Value bits with a guess: 19% less on top | [`Experiments/`](Experiments/) |
 | 8 | MixKVQ study (8B) | Does the same hold on the 8B model? | Key bits remove about half of the damage. Nothing that can be built beats plain 3-bit | [`kv_manager/results/gate_mixkvq/`](kv_manager/results/gate_mixkvq/) |
 | 9 | Timing | Does the work fit inside a tool call? | Key bits: yes, about as often as plain 2-bit. The guess: in 2 of 31 tested calls | [`kv_manager/results/gate_mixkvq/`](kv_manager/results/gate_mixkvq/) |
-
-| 10 | Poster and final report | | | [`poster/`](poster/), [`report/`](report/) |
+| 10 | Poster and final report | | The whole project written up | [`poster/`](poster/), [`report/`](report/) |
 
 The phases are described one by one in [`docs/04-phases.md`](docs/04-phases.md), and the full write-up is the
 [final report](report/final_report.pdf).
