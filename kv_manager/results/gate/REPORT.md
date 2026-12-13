@@ -35,7 +35,7 @@ With block size 64 every draft configuration does worse than with 16; uniform_in
 5. **Draft scoring latency** (A40, HF eager, median over samples, history median 16.6k tokens): draft_window 81 ms,
    specprefill 246 ms, consensus 701 ms.
 
-Next step per [docs/04-phases.md](../../../4_new_design_after_midterm/design/04-phases.md): the fallback, uniform low-bit reload (M1).
+Next step per [docs/04-phases.md](../../../04_System_Design/design/04-phases.md): the fallback, uniform low-bit reload (M1).
 Possibly worth a look later: int4 for the bulk with bf16 for the top blocks, which this grid did not include.
 
 ## Deviations from the documented protocol

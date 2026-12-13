@@ -1,5 +1,5 @@
 # Pinned environment for the fetch study (run_fetch.py) on a GPU machine; no vLLM needed.
-# torch is installed separately from the CUDA 12.6 wheel index (see local_fetch.sh / 6_phase3_fetch_study_on_8B/RUNBOOK_fetch_study.md):
+# torch is installed separately from the CUDA 12.6 wheel index (see local_fetch.sh / 06_Fetch_Study/RUNBOOK_fetch_study.md):
 #   pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu126
 # These are the versions the earlier A40 runs used (torch 2.14.1+cu126, transformers 5.14.1) and the rest of
 # kv_manager/envt/requirements.lock.txt.
