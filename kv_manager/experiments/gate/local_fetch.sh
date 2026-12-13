@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fetch study on any Linux machine with one or more NVIDIA A100s (40 or 80 GB). No Slurm, no special mounts.
-# Step-by-step guide for someone new to the project: docs/RUNBOOK_fetch_study.md.
+# Step-by-step guide for someone new to the project: 6_phase3_fetch_study_on_8B/RUNBOOK_fetch_study.md.
 #
 #   cd kv_manager && bash experiments/gate/local_fetch.sh          # setup, memory check, start in tmux
 #   bash experiments/gate/local_fetch.sh setup                     # only setup (venv, model, recordings)

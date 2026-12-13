@@ -1,8 +1,24 @@
-# kv_manager: draft-guided precision for KV reload after tool-call pauses
+# kv_manager: shared code and raw results for the 8B model
+
+[Project overview](../README.md)
+
+This folder holds the code and the raw results of every step that runs on Llama-3.1-8B. The steps reuse each
+other's code and the same 31 test cases, so the code is kept together here.
+
+| Step | Code in this folder | Results in this folder |
+|---|---|---|
+| [4: the vLLM plugin](../4_new_design_after_midterm/) | `kvm/`, `bench/`, `tests/`, `envt/` | none (not run on a GPU) |
+| [5: the gate](../5_phase2_gate_on_8B/) | `experiments/gate/run_gate.py`, `data.py`, `fakequant.py`, `plot_gate.py`, `summarize_uniform.py` | `results/gate/`, `results/gate_uniform/` |
+| [6: the fetch study](../6_phase3_fetch_study_on_8B/) | `experiments/gate/run_fetch.py`, `fetch_attn.py`, `summarize_fetch.py` | `results/gate_fetch/` |
+| [8: the MixKVQ study and timing](../8_phase5_mixkvq_and_timing_on_8B/) | `experiments/gate/run_mixbits.py`, `mixbits.py`, `summarize_mixbits.py` | `results/gate_mixkvq/` |
+
+The rest of this page describes the design this code was first written for (Step 4) and gives the commands.
+
+## Draft-guided precision for KV reload after tool-call pauses
 
 Working directory for the new idea, built on vLLM 0.27.1 (the baseline). No custom kernels:
 everything is plain PyTorch plus vLLM's existing plugin points. For the background, goals and
-phases, read the project docs in [`../docs/`](../docs/README.md). This README covers the commands.
+phases, read [Step 4](../4_new_design_after_midterm/README.md). This README covers the commands.
 
 ## Idea
 
@@ -131,7 +147,7 @@ python -m experiments.gate.summarize_fetch --dir results/gate_fetch/<model>-base
 #              prints each job's resume command (RESUME=1 RUN_ID=<job's id> JOBS="<entry>"). Output goes to the
 #              git-ignored results/cluster/ (so git pull never conflicts); copy results/cluster/*.tgz home and
 #              unpack with: tar xzf fetch_study_results_<run id>.tgz -C results/
-# Any Linux + A100s: bash experiments/gate/local_fetch.sh   (detects GPUs; see docs/RUNBOOK_fetch_study.md)
+# Any Linux + A100s: bash experiments/gate/local_fetch.sh   (detects GPUs; see 6_phase3_fetch_study_on_8B/RUNBOOK_fetch_study.md)
 # CloudLab:    bash experiments/gate/cloudlab_fetch.sh   (base 2 and base 1 in parallel on GPUs 0 and 1, one tmux
 #              window each; base 1 skips the int3 copy to fit 40 GB and its summary joins int3 from base 2
 #              via summarize_fetch --join; startup estimates peak GPU memory per run and warns)
