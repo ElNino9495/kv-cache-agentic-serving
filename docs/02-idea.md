@@ -129,7 +129,7 @@ the [gate experiment](05-benchmarks.md#benchmark-1-gate-experiment-offline) deci
    7–18×. But uniform 2-bit is already cheap in quality, and mixed precision on the GPU needs
    custom kernels.
 3. **Current direction (v2):** apply the same scoring at a natural moment, the **tool-call pause**,
-   and to a different resource: the bytes **reloaded from CPU**. The notes in
-   [`TEMP.md`](../TEMP.md) on TriForce-style retrieval and CPU offload led here.
+   and to a different resource: the bytes **reloaded from CPU**. TriForce-style retrieval
+   and CPU offload ([Related work](07-related-work.md)) led here.
 
 Next: [Goals](03-goals.md).

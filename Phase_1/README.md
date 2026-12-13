@@ -27,7 +27,7 @@ set up the measurement tools.
 
 ### What was done
 
-The script `src/baseline_experiment.py` loads **Llama-3.2-1B-Instruct** with HuggingFace `transformers` and **no KV
+The script `Phase_0/src/baseline_experiment.py` loads **Llama-3.2-1B-Instruct** with HuggingFace `transformers` and **no KV
 cache optimisations**, then simulates an agent session:
 
 - Each turn, it appends one **tool output** to the context. The tool outputs are taken from real agent runs.
@@ -483,4 +483,3 @@ tokens, and which part of the conversation the top tokens come from.
 | `kv_cache_results/exp2/exp2_summary.md` | All Experiment 2 tables (Section 6) |
 | `kv_cache_results/exp2/top_tokens_<id>.md` | Token reports for three contexts |
 | `kv_cache_results/exp2/*.png` | Graphs 5–8 |
-| `kv_cache_results.zip` | All of the above results in one archive |

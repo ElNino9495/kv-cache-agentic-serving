@@ -120,11 +120,18 @@ For comparison, plain 4-bit is about 0.0020.
 ## What is still open
 
 - **No memory saving.** Our 2-bit is not as good as plain 3-bit, and our 3-bit is not as good as plain 4-bit.
-- **Only the 1B model.** The 8B model, and a 1B guesser for the 8B model, were not tested.
+- **Only the 1B model in this folder.** The method was later run on the 8B model, see below. A 1B guesser for the 8B model was not tested.
 - **One guess against several.** We always used 4 guesses. We did not compare with 1.
-- **Time.** The guesser takes about 2.3 seconds per turn on a T4. We did not check how long real tool calls take.
+- **Time.** The guesser takes about 2.3 seconds per turn on a T4. Real tool-call times were measured later, see below.
 - **No serving system.** Nothing here runs in vLLM, and there are no speed or throughput numbers.
 - **Best setting differs by size.** Past + guesser is best at 2-bit, guesser alone is best at 3-bit.
+
+## What was done after these experiments
+
+- **The 8B model.** Key bits and guessed value bits were run on Llama-3.1-8B on 31 tool calls. Key bits remove about half of the damage of plain 2-bit. The guess gives the lowest damage of everything that can be built, but the gain over key bits is not statistically clear there, and nothing reaches plain 3-bit quality with less memory. Results: [`kv_manager/results/gate_mixkvq/`](../kv_manager/results/gate_mixkvq/).
+- **Tool-call time.** In the 719 recorded tool calls the median call lasts 0.15 seconds. One round of guesses takes about 6.3 seconds on the 8B model, so it fits in 2 of 31 tested calls.
+
+The whole project, in order, is in the [project overview](../README.md) and in [`docs/04-phases.md`](../docs/04-phases.md).
 
 ## How to run any of them
 

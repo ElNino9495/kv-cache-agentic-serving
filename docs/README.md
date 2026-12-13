@@ -1,11 +1,15 @@
-# spec_kvagent documentation
+# Project documentation
 
-**spec_kvagent** is a research project on serving LLM *agents* efficiently. It targets the
-**KV cache**, the per-token memory a language model keeps while it works. When an agent pauses for a
-tool call, our system parks that cache in CPU memory. When the tool returns, a small *draft* model
-predicts which parts of the history the next step will need. Those parts are reloaded at full
-precision and everything else at 2-bit. No token is ever thrown away, and the system is a plain
-plugin for [vLLM](https://github.com/vllm-project/vllm) 0.27.1: no fork, no custom GPU kernels.
+This is a research project on serving LLM *agents* efficiently. It targets the
+**KV cache**, the per-token memory a language model keeps while it works. These pages describe the design
+that was built after the midterm: when an agent pauses for a tool call, the system parks that cache in CPU
+memory. When the tool returns, a small *draft* model predicts which parts of the history the next step will
+need. Those parts are reloaded at full precision and everything else at 2-bit. No token is ever thrown away,
+and the system is a plain plugin for [vLLM](https://github.com/vllm-project/vllm) 0.27.1: no fork, no custom
+GPU kernels.
+
+The gate experiment rejected the draft-guided part of this design. What was tried after that, and the final
+results, are in [Phases](04-phases.md) and in the [project overview](../README.md).
 
 If you are new here, read the pages in this order:
 
@@ -19,7 +23,7 @@ If you are new here, read the pages in this order:
 | 6 | [Architecture](06-architecture.md) | How the system plugs into vLLM, data formats and correctness rules |
 | 7 | [Related work](07-related-work.md) | How this differs from H2O, SnapKV, KIVI, SpecKV, SpecPrefill, TriForce, Continuum and others |
 | – | [Glossary](glossary.md) | Every term and abbreviation used in these docs |
-| – | [Runbook: fetch study](RUNBOOK_fetch_study.md) | What happened since the gate NO-GO, and how to run the next fetch-study experiment on your own A100s |
+| – | [Runbook: fetch study](RUNBOOK_fetch_study.md) | What happened after the gate NO-GO, and how to run the fetch study on your own A100s |
 
 ## Status at a glance
 
@@ -27,10 +31,14 @@ If you are new here, read the pages in this order:
 |---|---|---|
 | 0. Baseline profiling | Is the KV cache really a problem for agents? | Done |
 | 1. Real traces and scoring proof of concept | Can a draft model find the tokens that matter? Is quantizing better than evicting? | Done |
-| 2. Gate experiment | Does draft-guided precision beat plain uniform 4-bit? | Built, not run yet |
+| 2. Gate experiment | Does draft-guided precision beat plain uniform 4-bit? | Done: NO-GO |
+| 2b. Uniform-only gate | How good is uniform low-bit reload? | Done: 3-bit is almost lossless on the 8B model |
+| 3. Per-step fetch study | Can a low-bit cache plus exact tokens fetched at every step beat uniform reload? | Done: only by moving about 42x more data |
+| 4. Bit allocation (1B model) | Where should a fixed number of bits go? | Done: key bits and guessed value bits reduce damage at the same memory |
+| 5. MixKVQ study (8B model) | Does that hold on the 8B model? | Done: key bits help; nothing that can be built beats uniform 3-bit |
 | M1. vLLM system, no draft | Offload at tool pauses and reload at uniform 16, 4 or 2 bits | Built, CPU-tested only |
-| M2. vLLM system with draft | Draft scoring inside vLLM and load-then-upgrade | Planned |
-| M3. Evaluation | Concurrency sweeps, ablations, quality measured inside vLLM | Planned |
+| M2. vLLM system with draft | Draft scoring inside vLLM and load-then-upgrade | Skipped after the gate NO-GO |
+| M3. Evaluation | Concurrency sweeps, ablations, quality measured inside vLLM | Not started |
 
 Details are in [Phases](04-phases.md).
 
@@ -38,12 +46,13 @@ Details are in [Phases](04-phases.md).
 
 | Path | Contents |
 |---|---|
-| [`proposal/`](../proposal/) | The original course proposal (LaTeX), which describes the first version of the idea |
-| [`src/`](../src/), [`data/`](../data/), [`results/`](../results/) | Phase 0: baseline profiling scripts, traces and results |
-| [`Phase_1/`](../Phase_1/) | Phase 1: Colab notebook, results archive and a detailed write-up |
-| [`kv_manager/`](../kv_manager/) | The current system and experiments (vLLM connector, gate experiment, replay benchmark, environment). Its [README](../kv_manager/README.md) has the commands |
+| [`proposal/`](../proposal/) | The original course proposal (PDF and LaTeX), which describes the first version of the idea |
+| [`Phase_0/`](../Phase_0/) | Phase 0: baseline profiling scripts, traces and results |
+| [`Phase_1/`](../Phase_1/) | Phase 1: Colab notebook, results and a detailed write-up |
+| [`kv_manager/`](../kv_manager/) | The vLLM connector and the experiments on the 8B model (gate, uniform-only gate, fetch study, MixKVQ study, replay benchmark, environment). Its [README](../kv_manager/README.md) has the commands |
+| [`Experiments/`](../Experiments/) | Phase 4: five Colab experiments on the 1B model |
+| [`poster/`](../poster/) | The final poster |
 | [`docs/`](./) | These pages |
-| [`TEMP.md`](../TEMP.md) | Working notes on TriForce and offloading, from which the current direction grew |
 
 ## Where to start, by role
 

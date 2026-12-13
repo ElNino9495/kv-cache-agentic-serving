@@ -133,15 +133,12 @@ reload at equal memory. The result feeds directly into the final evaluation.
 
 ### 2. Get the code
 
-Clone the repository you were given (either copy; they hold the same code), then switch to the `fetch-study`
-branch. **Do not use `main`**: in at least one copy it is out of date and does not contain this experiment.
+Clone the repository. Everything is on the `main` branch.
 
 ```bash
 git clone <repository URL>
 cd <repository>
-git checkout fetch-study
-git branch --show-current            # must print: fetch-study
-ls kv_manager/experiments/gate/local_fetch.sh   # must exist; if not, you are on the wrong branch
+ls kv_manager/experiments/gate/local_fetch.sh   # must exist
 cd kv_manager
 ```
 
@@ -257,7 +254,7 @@ send the newest `.tgz` anyway, or the `results/fetch_logs/` folder if no `.tgz` 
 
 ---
 
-## Part C: MixKVQ study (30 Nov 2026, branch `mixkvq`; done)
+## Part C: MixKVQ study (30 Nov 2026; done)
 
 A separate study, not run with this runbook: three Great Lakes A40 submissions of
 `kv_manager/experiments/gate/greatlakes_mixkvq.sbatch` (`ROWS=study`, `ROWS=split`, then `ROWS=guess`), each with a real-target job
