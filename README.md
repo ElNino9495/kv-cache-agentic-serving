@@ -132,11 +132,6 @@ Each folder's README has the exact commands.
 - The 8B results use 31 tool calls, and several differences are close to the noise.
 - The timing numbers are upper bounds from code that was not optimized.
 
-## Note on branches
-
-Everything is on the `main` branch. The final report mentions the branches `fetch-study` and `mixkvq`; their
-work is Step 6 and Step 8 here.
-
 ## References
 
 - KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache. ICML 2024.
