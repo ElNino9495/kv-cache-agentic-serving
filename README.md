@@ -4,7 +4,7 @@ CSE 585, University of Michigan, Fall 2026
 
 **Team:** Rohit Puthucode, Kushagra Mishra, Jatin Shihora, Arihan Iyer
 
-**Poster:** [poster/poster.pdf](poster/poster.pdf)  |  **Proposal:** [proposal/proposal.pdf](proposal/proposal.pdf)
+**Final report:** [report/final_report.pdf](report/final_report.pdf)  |  **Poster:** [poster/poster.pdf](poster/poster.pdf)  |  **Proposal:** [proposal/proposal.pdf](proposal/proposal.pdf)
 
 [![Poster](poster/poster_preview.jpg)](poster/poster.pdf)
 
@@ -70,7 +70,10 @@ flowchart TD
 | 8 | MixKVQ study (8B) | Does the same hold on the 8B model? | Key bits remove about half of the damage. Nothing that can be built beats plain 3-bit | [`kv_manager/results/gate_mixkvq/`](kv_manager/results/gate_mixkvq/) |
 | 9 | Timing | Does the work fit inside a tool call? | Key bits: yes, about as often as plain 2-bit. The guess: in 2 of 31 tested calls | [`kv_manager/results/gate_mixkvq/`](kv_manager/results/gate_mixkvq/) |
 
-The phases are described one by one in [`docs/04-phases.md`](docs/04-phases.md).
+| 10 | Poster and final report | | | [`poster/`](poster/), [`report/`](report/) |
+
+The phases are described one by one in [`docs/04-phases.md`](docs/04-phases.md), and the full write-up is the
+[final report](report/final_report.pdf).
 
 ## The final method
 
@@ -157,6 +160,10 @@ statistically clear on these 31 tool calls.
 | [`kv_manager/`](kv_manager/) | The vLLM connector and all experiments on the 8B model: gate, uniform-only test, fetch study, MixKVQ study |
 | [`Experiments/`](Experiments/) | Five Colab experiments on the 1B model, in order, each with its notebook, results and a README |
 | [`poster/`](poster/) | The final poster |
+| [`report/`](report/) | The final report |
+
+Everything is on the `main` branch. The final report mentions the branches `fetch-study` and `mixkvq`; their
+work (the fetch study and the MixKVQ study) is now part of `main`, under [`kv_manager/`](kv_manager/).
 
 ## How to run
 

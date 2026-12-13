@@ -52,6 +52,7 @@ Details are in [Phases](04-phases.md).
 | [`kv_manager/`](../kv_manager/) | The vLLM connector and the experiments on the 8B model (gate, uniform-only gate, fetch study, MixKVQ study, replay benchmark, environment). Its [README](../kv_manager/README.md) has the commands |
 | [`Experiments/`](../Experiments/) | Phase 4: five Colab experiments on the 1B model |
 | [`poster/`](../poster/) | The final poster |
+| [`report/`](../report/) | The final report |
 | [`docs/`](./) | These pages |
 
 ## Where to start, by role
